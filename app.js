@@ -48,7 +48,7 @@ const TAGS=['친절해요','빨라요','꼼꼼해요','또 부탁할래요'];
 const TITLES={future:'한김에의 내일',req:'심부름 부탁하기',match:'같은 길 가는 이웃',pay:'결제 확인',track:'진행 상황',review:'후기 남기기',list:'내역',me:'내 정보'};
 
 // ── 지금 고른 것들을 기억하는 곳 ──────────────
-const st={me:{...HOME},located:false,recv:0,joined:new Set(),mode:0,when:0,fee:3000,pick:-1,step:0,stars:0,tags:new Set(),hist:[]};
+const st={me:{...HOME},located:false,user:null,remote:[],mine:[],authTab:'up',recv:0,joined:new Set(),mode:0,when:0,fee:3000,pick:-1,step:0,stars:0,tags:new Set(),hist:[]};
 const hist=[];
 const esc=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
@@ -74,23 +74,36 @@ function km(a,b){const R=6371,r=Math.PI/180,dLa=(b.lat-a.lat)*r,dLo=(b.lng-a.lng
   const h=Math.sin(dLa/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dLo/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
 const kmTxt=d=>d<0.05?'바로 근처':d<1?Math.round(d*1000/10)*10+'m':d.toFixed(1)+'km';
 // 내 위치에서 가까운 순으로 3개 보여 줘요
+// 저장 공간에서 가져온 진짜 부탁을 화면용 모양으로 바꿔요 (글자는 안전하게 바꿔서 넣어요)
+const fromDb=e=>({real:true,n:esc(e.title),r:esc(`${e.from_place||''} → ${e.to_place||''}`)+(e.nickname?` · ${esc(e.nickname)} 님`:''),f:e.fee||0,d:esc(e.due||''),lat:e.lat??HOME.lat,lng:e.lng??HOME.lng});
+// 진짜 부탁은 모두, 예시 부탁은 가까운 3개까지 가까운 순으로 보여 줘요
+function nearList(){
+  const real=st.remote.map(fromDb).map(x=>({...x,k:km(st.me,x)}));
+  const sample=NEAR.map(x=>({...x,k:km(st.me,x)})).sort((a,b)=>a.k-b.k).slice(0,3);
+  return [...real,...sample].sort((a,b)=>a.k-b.k).slice(0,Math.max(3,real.length));
+}
 function drawNearby(){
-  const list=NEAR.map(x=>({...x,k:km(st.me,x)})).sort((a,b)=>a.k-b.k).slice(0,3);
-  $('#nearby').innerHTML=list.map(x=>`<div class="card"><div class="row"><div class="grow"><div class="t">${x.n}</div><div class="s">${x.r} · 내 길에서 ${x.d}</div></div><div style="text-align:right"><div class="money" style="color:var(--or)">${won(x.f)}</div><span class="dist">${kmTxt(x.k)}</span></div></div></div>`).join('');
+  const list=nearList();
+  $('#nearby').innerHTML=list.map(x=>`<div class="card"><div class="row"><div class="grow"><div class="t">${x.real?'<span class="new">새 부탁</span>':''}${x.n}</div><div class="s">${x.r}${x.d?' · '+(x.real?x.d:'내 길에서 '+x.d):''}</div></div><div style="text-align:right"><div class="money" style="color:var(--or)">${won(x.f)}</div><span class="dist">${kmTxt(x.k)}</span></div></div></div>`).join('');
   $('#nearCnt').textContent=list.length+'건';
+  drawPins();
 }
 // 지도 (인터넷이 안 되거나 지도 도구가 없으면 조용히 숨겨요)
-let map=null,meDot=null;
+let map=null,meDot=null,pins=null;
+function drawPins(){
+  if(!map)return;pins.clearLayers();
+  nearList().forEach(x=>L.circleMarker([x.lat,x.lng],{radius:9,color:'#fff',weight:3,fillColor:x.real?'#B5E655':'#16A34A',fillOpacity:1}).addTo(pins).bindPopup(`<b>${x.n}</b><br>${x.r}<br>수고비 ${won(x.f)}`));
+}
 function initMap(){
   if(!window.L){$('#map').hidden=true;return}
   map=L.map('map',{zoomControl:false,attributionControl:true}).setView([st.me.lat,st.me.lng],12);
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap'}).addTo(map);
-  NEAR.forEach(x=>L.circleMarker([x.lat,x.lng],{radius:9,color:'#fff',weight:3,fillColor:'#16A34A',fillOpacity:1}).addTo(map).bindPopup(`<b>${x.n}</b><br>${x.r}<br>수고비 ${won(x.f)}`));
+  pins=L.layerGroup().addTo(map);drawPins();
   meDot=L.circleMarker([st.me.lat,st.me.lng],{radius:10,color:'#fff',weight:4,fillColor:'#1E2F5E',fillOpacity:1}).addTo(map).bindPopup('여기가 기준 위치예요');
 }
 function moveMe(){
   if(!map)return;meDot.setLatLng([st.me.lat,st.me.lng]);
-  const near=NEAR.map(x=>({...x,k:km(st.me,x)})).sort((a,b)=>a.k-b.k).slice(0,3);
+  const near=nearList().slice(0,3);
   map.fitBounds(L.latLngBounds([[st.me.lat,st.me.lng],...near.map(x=>[x.lat,x.lng])]).pad(0.2));
 }
 // 휴대폰에 내 위치를 물어봐요 (처음엔 "허용할까요?" 창이 떠요)
@@ -105,7 +118,7 @@ function locate(){
     $('#locBtn').textContent='다시 찾기';drawNearby();moveMe();toast('내 위치를 찾았어요');
   },()=>{$('#locBtn').textContent='내 위치 찾기';toast('위치 사용이 꺼져 있어요. 광주시청 기준으로 보여 드려요')},{enableHighAccuracy:true,timeout:10000,maximumAge:60000});
 }
-drawNearby();initMap();
+initMap();drawNearby();
 $('#locBtn').onclick=locate;
 $('#toHere').onclick=()=>{if(!st.located){locate();toast('위치를 찾은 뒤 한 번 더 눌러 주세요');return}$('#to').value='지금 내 위치 근처';toast('받을 곳을 내 위치로 정했어요')};
 const drawModeChips=()=>$('#reqMode').innerHTML=MODES.map((m,i)=>`<button class="chip${i===st.mode?' sel':''}" data-rm="${i}">${m[0]}</button>`).join('');
@@ -148,12 +161,15 @@ drawGroup();
 $('#metro').innerHTML=FUT.map((f,i)=>`<li class="${f[0]}"><span class="st">${f[0]==='done'?'✓':i+1}</span><button data-fx="${i}"><div class="when">${f[1]}${f[0]==='now'?' · 지금 여기':''}</div><div class="t">${f[2]}</div><div class="more">${f[3]}</div></button></li>`).join('');
 $('#ideas').innerHTML=IDEAS.map((x,i)=>`<button class="idea" data-id="${i}"><i>${x[0]}</i><div class="t">${x[1]}</div><div class="s">${x[2]}</div></button>`).join('');
 function drawHist(){
-  $('#hist').innerHTML=st.hist.length?st.hist.map(h=>`<div class="card"><div class="row"><div class="grow"><div class="t">${h.w}</div><div class="s">${h.p} 님 · ${'★'.repeat(h.s)}</div></div><span class="money">${won(h.t)}</span></div></div>`).join(''):'<div class="card s" style="text-align:center"><div style="width:96px;height:96px;margin:6px auto"><svg class="dl"><use href="#dlm"/></svg></div>들르미가 기다리고 있어요.<br>첫 부탁을 올려 보세요!</div>';
+  drawMine();if(typeof sb!=='undefined'&&sb)loadMine();
+  $('#hist').innerHTML=st.hist.length?st.hist.map(h=>`<div class="card"><div class="row"><div class="grow"><div class="t">${h.w}</div><div class="s">${h.p} 님 · ${'★'.repeat(h.s)}</div></div><span class="money">${won(h.t)}</span></div></div>`).join(''):'<div class="card s" style="text-align:center">아직 후기를 남긴 부탁이 없어요.</div>';
 }
 
 // ── 버튼 눌렀을 때 ────────────────────────────
 document.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.cancel){cancelErrand(+d.cancel);return}
+  if(d.auth){st.authTab=d.auth;drawAcct();return}
   if(d.go){if(d.go==='req'){st.pick=-1;st.step=0;st.stars=0;st.tags.clear()}go(d.go);return}
   if(d.m){st.mode=+d.m;drawModeChips();go('req');return}
   if(d.rm){st.mode=+d.rm;drawModeChips();return}
@@ -169,7 +185,21 @@ document.addEventListener('click',e=>{
 $('#back').onclick=()=>{hist.pop();const p=hist.pop()||'home';go(p)};
 $('#bell').onclick=()=>toast('새 알림: 퇴근길에 부탁 1건이 있어요');
 $('#fee').oninput=e=>{st.fee=+e.target.value;$('#feeV').textContent=won(st.fee)};
-$('#reqGo').onclick=()=>{if(!$('#from').value.trim()||!$('#to').value.trim()){toast('어디서 어디로 갈지 적어 주세요');return}toast('들르미가 같은 길 가는 이웃 3명을 찾았어요');go('match')};
+$('#reqGo').onclick=async()=>{
+  if(!$('#from').value.trim()||!$('#to').value.trim()){toast('어디서 어디로 갈지 적어 주세요');return}
+  if(sb){
+    if(!st.user){toast('부탁을 올리려면 먼저 로그인해 주세요');go('me');return}
+    const btn=$('#reqGo');btn.disabled=true;
+    const {error}=await sb.from('errands').insert({
+      nickname:(st.user.user_metadata?.nickname||'').slice(0,20)||null,
+      mode:MODES[st.mode][0],title:($('#what').value.trim()||'사과 1봉지 사다 주기').slice(0,200),
+      from_place:$('#from').value.trim().slice(0,100),to_place:$('#to').value.trim().slice(0,100),
+      due:WHEN[st.when],fee:st.fee,lat:st.me.lat,lng:st.me.lng});
+    btn.disabled=false;
+    if(error){toast('저장하지 못했어요: '+error.message);return}
+    toast('부탁이 올라갔어요! 이웃에게 보여요');loadErrands();loadMine();
+  }else toast('들르미가 같은 길 가는 이웃 3명을 찾았어요');
+  go('match')};
 $('#pick').onclick=()=>go('pay');
 $('#payGo').onclick=()=>{STEPS[3][1]=st.recv?'냉장고 거점에 넣었어요. QR로 열어 찾아가세요':'문 앞에 두고 사진을 보냈어요';toast('결제 완료 (연습용)');st.step=0;go('track')};
 $('#next').onclick=()=>{if(st.step>=STEPS.length-1){go('review');return}st.step++;drawTrack()};
@@ -180,4 +210,85 @@ $('#usePt').onclick=()=>toast('제휴 가게에서 쓰면 5% 더 얹어 드려�
 $('#kimjang').onclick=()=>toast('김장철이 오면 들르미가 알려 드릴게요');
 $('#beP').onclick=()=>toast('수행자 등록 화면은 다음 단계에서 만들어요');
 hist.push('home');
+
+// ── 저장 공간(Supabase): 회원가입·로그인·부탁 저장 ──────────
+const C=window.HANGIME_CONFIG||{};
+const sb=(window.supabase&&C.supabaseUrl&&C.supabaseKey)?window.supabase.createClient(C.supabaseUrl,C.supabaseKey):null;
+const here=()=>location.origin+location.pathname;
+
+// 모두가 볼 수 있는 '모집 중' 부탁을 최근 50개까지 가져와요
+async function loadErrands(){
+  if(!sb)return;
+  const {data,error}=await sb.from('errands').select('*').eq('status','open').order('created_at',{ascending:false}).limit(50);
+  if(error){console.warn('부탁 불러오기 실패',error.message);return}
+  st.remote=data||[];drawNearby();
+}
+// 내가 올린 부탁 (내역 화면)
+async function loadMine(){
+  if(!sb||!st.user){st.mine=[];drawMine();return}
+  const {data}=await sb.from('errands').select('*').eq('user_id',st.user.id).order('created_at',{ascending:false}).limit(50);
+  st.mine=data||[];drawMine();
+}
+const STATUS={open:'모집 중',matched:'연결됨',done:'완료',canceled:'내림'};
+function drawMine(){
+  const box=$('#myErr');if(!box)return;
+  if(!sb){box.innerHTML='<div class="card s">저장 공간에 연결되지 않았어요.</div>';return}
+  if(!st.user){box.innerHTML='<div class="card s" style="text-align:center">로그인하면 내가 올린 부탁이 여기에 모여요.<button class="ghost" data-go="me">로그인하러 가기</button></div>';return}
+  box.innerHTML=st.mine.length?st.mine.map(e=>`<div class="card"><div class="row"><div class="grow"><div class="t">${esc(e.title)}</div><div class="s">${esc(e.from_place||'')} → ${esc(e.to_place||'')} · ${new Date(e.created_at).toLocaleDateString('ko-KR')}</div></div><div style="text-align:right"><div class="money">${won(e.fee||0)}</div><span class="pill${e.status==='open'?'':' n'}">${STATUS[e.status]||e.status}</span></div></div>${e.status==='open'?`<button class="chip small-btn" data-cancel="${e.id}" style="margin-top:8px">부탁 내리기</button>`:''}</div>`).join(''):'<div class="card s" style="text-align:center"><div style="width:96px;height:96px;margin:6px auto"><svg class="dl"><use href="#dlm"/></svg></div>들르미가 기다리고 있어요.<br>첫 부탁을 올려 보세요!</div>';
+}
+async function cancelErrand(id){
+  if(!confirm('이 부탁을 내릴까요?'))return;
+  const {error}=await sb.from('errands').update({status:'canceled'}).eq('id',id);
+  if(error){toast('내리지 못했어요: '+error.message);return}
+  toast('부탁을 내렸어요');loadMine();loadErrands();
+}
+
+// 내 정보 화면 맨 위: 로그인 상태에 따라 다르게 보여 줘요
+function drawAcct(){
+  const box=$('#acct');
+  if(!sb){box.innerHTML='<div class="s">저장 공간에 연결되지 않아 연습 모드로 보여 드려요.</div>';return}
+  if(st.user){
+    const nick=st.user.user_metadata?.nickname||'이웃';
+    box.innerHTML=`<div class="row"><div class="av" style="background:var(--or)">${esc(nick[0])}</div><div class="grow"><div class="t">${esc(nick)} 님</div><div class="s">${esc(st.user.email||'')}</div></div><button class="chip small-btn" id="logout">로그아웃</button></div>`;
+    $('#logout').onclick=async()=>{await sb.auth.signOut();toast('로그아웃했어요')};
+    return;
+  }
+  const up=st.authTab==='up';
+  box.innerHTML=`<div class="seg"><button data-auth="up" class="${up?'sel':''}">회원가입</button><button data-auth="in" class="${up?'':'sel'}">로그인</button></div>
+  <form id="authForm">
+    ${up?'<label class="f" for="nick">닉네임</label><input class="in" id="nick" maxlength="20" placeholder="예: 상무동 들르미" required>':''}
+    <label class="f" for="email">이메일</label><input class="in" id="email" type="email" autocomplete="email" required>
+    <label class="f" for="pw">비밀번호 (6자 이상)</label><input class="in" id="pw" type="password" minlength="6" autocomplete="${up?'new-password':'current-password'}" required>
+    <div style="height:14px"></div><button class="cta" type="submit">${up?'가입하기':'로그인'}</button>
+  </form>
+  <p class="note">카카오·구글로 로그인하기는 다음 단계에서 붙일 거예요.</p>`;
+  $('#authForm').onsubmit=async e=>{
+    e.preventDefault();const btn=e.target.querySelector('button[type=submit]');btn.disabled=true;
+    const email=$('#email').value.trim(),password=$('#pw').value;
+    let res;
+    if(up)res=await sb.auth.signUp({email,password,options:{data:{nickname:$('#nick').value.trim().slice(0,20)},emailRedirectTo:here()}});
+    else res=await sb.auth.signInWithPassword({email,password});
+    btn.disabled=false;
+    if(res.error){toast(authMsg(res.error.message));return}
+    if(up&&!res.data.session){toast('메일함에서 확인 링크를 눌러 주세요');st.authTab='in';drawAcct();return}
+    toast(up?'가입을 환영해요!':'어서 오세요!');
+  };
+}
+// 자주 나오는 영어 오류를 쉬운 말로
+function authMsg(m){
+  if(/Invalid login/i.test(m))return '이메일이나 비밀번호가 맞지 않아요';
+  if(/not confirmed/i.test(m))return '메일함에서 확인 링크를 먼저 눌러 주세요';
+  if(/already registered/i.test(m))return '이미 가입한 이메일이에요. 로그인해 주세요';
+  if(/rate limit/i.test(m))return '잠시 뒤에 다시 시도해 주세요 (요청이 너무 많아요)';
+  if(/Password/i.test(m))return '비밀번호는 6자 이상으로 해 주세요';
+  return m;
+}
+function onUser(user){
+  st.user=user||null;drawAcct();loadMine();
+  $('#reqNote').textContent=!sb?'연습 모드예요. 부탁이 저장되지 않아요.':st.user?'올린 부탁은 저장되고, 이웃 모두에게 보여요.':'부탁을 올리려면 내 정보 탭에서 로그인해 주세요.';
+}
+if(sb){
+  sb.auth.onAuthStateChange((_ev,session)=>setTimeout(()=>onUser(session?.user),0));
+  loadErrands();
+}else onUser(null);
 }

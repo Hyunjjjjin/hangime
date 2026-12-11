@@ -70,8 +70,9 @@
     <div class="ab">
       <span class="dot"></span><input class="in" id="from" value="양동시장 입구" aria-label="받는 곳">
       <span></span><span class="s" style="padding-left:4px">↓</span>
-      <span class="dot o"></span><input class="in" id="to" value="상무지구 우리집 (○○아파트)" aria-label="전달할 곳">
+      <span class="dot o"></span><input class="in" id="to" value="상무지구 ○○아파트 근처" aria-label="전달할 곳">
     </div>
+    <p class="s" style="margin:6px 0 0">⚠️ 올린 부탁은 이웃 모두에게 보여요. 동·호수 같은 자세한 주소는 적지 마세요.</p>
     <label class="f">언제까지?</label>
     <div class="chips" id="when"></div>
     <label class="f" for="fee">수고비</label>
@@ -81,7 +82,8 @@
       <div class="s">수고비가 높을수록 더 빨리 연결돼요.</div>
     </div>
     <div style="height:18px"></div>
-    <button class="cta" id="reqGo">같은 길 가는 사람 찾기</button>
+    <button class="cta" id="reqGo">부탁 올리고 같은 길 가는 사람 찾기</button>
+    <p class="note" id="reqNote">로그인하면 내 부탁이 저장되고 이웃에게 보여요.</p>
   </div>
 </section>
 
@@ -140,7 +142,7 @@
 
 <!-- 내역 -->
 <section class="scr" id="s-list">
-  <div class="pad"><h3>내 부탁 내역</h3><div id="hist"></div></div>
+  <div class="pad"><h3>내가 올린 부탁</h3><div id="myErr"></div><h3>후기 남긴 부탁</h3><div id="hist"></div></div>
 </section>
 
 <!-- 미래 -->
@@ -163,7 +165,7 @@
 <!-- 내 정보 -->
 <section class="scr" id="s-me">
   <div class="pad">
-    <div class="card"><div class="row"><div class="av" style="background:var(--navy)">나</div><div class="grow"><div class="t">멋진 이웃님</div><div class="s">광주 상무동 · 부탁 3회 · 수행 0회</div></div></div></div>
+    <div class="card" id="acct"></div>
     <div class="card" style="background:var(--or-soft);border-color:var(--or)">
       <div class="row"><div style="width:64px;height:64px;flex:none"><svg class="dl"><use href="#dlm"/></svg></div><div class="grow"><div class="t">들르미와 함께, 가는 김에 돈 벌기</div>
       <div class="s">출퇴근길을 등록하면 길 위의 부탁을 알려 드려요.</div></div></div>
@@ -186,6 +188,9 @@
 
 <!-- 무료 지도 도구 (Leaflet + 오픈스트리트맵) -->
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<!-- 저장 공간 연결 도구 (Supabase) -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

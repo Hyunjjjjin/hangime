@@ -129,3 +129,9 @@ input[type=range]{width:100%;accent-color:var(--or);height:44px}
 .dist{font-size:13px;font-weight:800;color:var(--navy2);background:light-dark(#e7ebf7,#243058);padding:2px 8px;border-radius:99px;white-space:nowrap}
 .mini-btn{min-height:32px;padding:4px 10px;font-size:13px;margin-left:6px;vertical-align:middle}
 .leaflet-popup-content{font:14px/1.4 Pretendard,"Apple SD Gothic Neo",sans-serif;color:#141a2e}
+/* 회원가입·로그인 */
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--bg);border-radius:12px;padding:4px;margin-bottom:6px}
+.seg button{border:0;background:none;border-radius:9px;padding:9px;font-weight:700;color:var(--sub);min-height:40px}
+.seg button.sel{background:var(--card);color:var(--or);box-shadow:0 1px 4px #0001}
+.new{display:inline-block;font-size:11px;font-weight:800;padding:1px 6px;border-radius:6px;background:var(--or);color:#fff;margin-right:4px;vertical-align:1px}
+.small-btn{min-height:36px;padding:4px 12px;font-size:13px}
