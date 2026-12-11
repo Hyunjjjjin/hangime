@@ -7,16 +7,22 @@ const won=n=>n.toLocaleString('ko-KR')+'원';
 
 // ── 예시 데이터 ──────────────────────────────
 const MODES=[['사는 김에','장보기·공동구매','사'],['가는 김에','택배·물건 전달','가'],['오는 김에','픽업·찾아오기','오'],['시간 난 김에','짐 옮기기·분리수거','시']];
+// 시범 지역: 광주광역시. 위치를 못 찾으면 광주시청을 기준으로 해요.
+const HOME={lat:35.1601,lng:126.8514,name:'광주광역시청'};
+// lat=위도, lng=경도 (지도 위 좌표, 대략적인 예시 위치)
 const NEAR=[
- {n:'○○약국 소화제 사다 주기',r:'합정역 → 망원동',f:3000,d:'+4분'},
- {n:'세탁소 정장 찾아오기',r:'망원시장 → 성산동',f:2500,d:'+2분'},
- {n:'천 원 공동구매 귤 1봉 받아오기',r:'마포구청 → 성산동',f:1500,d:'+1분'}];
+ {n:'○○약국 소화제 사다 주기',r:'충장로 → 동명동',f:3000,d:'+4분',lat:35.1484,lng:126.9172},
+ {n:'세탁소 정장 찾아오기',r:'수완지구 → 첨단지구',f:2500,d:'+2분',lat:35.1903,lng:126.8237},
+ {n:'천 원 공동구매 귤 1봉 받아오기',r:'양동시장 → 상무지구',f:1500,d:'+1분',lat:35.1544,lng:126.9016},
+ {n:'반찬가게 김치 받아다 주기',r:'남광주시장 → 봉선동',f:2000,d:'+3분',lat:35.1388,lng:126.9230},
+ {n:'택배 상자 편의점에 맡기기',r:'상무지구 → 치평동',f:2000,d:'+1분',lat:35.1520,lng:126.8490},
+ {n:'전남대 앞 복사물 찾아오기',r:'전남대 정문 → 운암동',f:2500,d:'+3분',lat:35.1760,lng:126.9120}];
 const PERF=[
- {n:'김민수',c:'#3b5bdb',r:'퇴근길 · 망원역 → 성산동',det:'+3분',eta:'18분 뒤 도착',star:4.9,cnt:132,lv:'단골 들르미'},
- {n:'박지영',c:'#2f9e5b',r:'장보러 가는 길 · 망원시장 경유',det:'+1분',eta:'25분 뒤 도착',star:4.8,cnt:57,lv:'믿음 들르미'},
- {n:'이도윤',c:'#c2255c',r:'자전거 산책 · 한강공원 → 성산동',det:'+6분',eta:'32분 뒤 도착',star:5.0,cnt:21,lv:'새싹 들르미'}];
+ {n:'김민수',c:'#3b5bdb',r:'퇴근길 · 상무역 → 양동시장',det:'+3분',eta:'18분 뒤 도착',star:4.9,cnt:132,lv:'단골 들르미'},
+ {n:'박지영',c:'#2f9e5b',r:'장보러 가는 길 · 양동시장 경유',det:'+1분',eta:'25분 뒤 도착',star:4.8,cnt:57,lv:'믿음 들르미'},
+ {n:'이도윤',c:'#c2255c',r:'자전거 산책 · 광주천 → 상무지구',det:'+6분',eta:'32분 뒤 도착',star:5.0,cnt:21,lv:'새싹 들르미'}];
 const RECV=[['문 앞으로 받기','수행자가 문 앞에 두고 사진을 보내 드려요.'],['냉장고 픽업 거점에서 찾기','동네 무인점포 냉장고에 넣어 두면 QR로 열고 아무 때나 찾아가요.']];
-const GROUP=[{n:'대파 한 단 소분',p:1000,j:7,g:10,at:'토요일 오전, 망원시장'},{n:'제철 귤 1kg',p:3000,j:4,g:8,at:'일요일 오후, 성산동 거점'}];
+const GROUP=[{n:'대파 한 단 소분',p:1000,j:7,g:10,at:'토요일 오전, 양동시장'},{n:'제철 귤 1kg',p:3000,j:4,g:8,at:'일요일 오후, 상무지구 거점'}];
 const FUT=[
  ['done','2027년 1~3월','오픈채팅으로 먼저 해보기','앱 없이 오픈채팅과 신청서로 사는 김에 공동구매를 돌려 보며 정말 필요한지 확인해요.'],
  ['now','2027년 3~6월','첫 앱 출시, 한 동네 시범','지금 보시는 화면이 바로 이 단계예요. 한 동네에서 부탁, 매칭, 결제, 후기를 실제로 돌려요.'],
@@ -37,12 +43,12 @@ const IDEAS=[
  ['포','한김에 포인트','번 돈을 동네 가게에서','수고비를 포인트로 받으면 동네 제휴 가게에서 더 많이 쓸 수 있어요. 지역화폐와 연결할 수도 있어요.'],
  ['길','동선 데이터','이름 없는 통계로 동네 돕기','사람들이 오가는 시간과 길을 익명 통계로 모아 가게 자리, 배송 경로 짜기에 써요.']];
 const WHEN=['1시간 안에','오늘 저녁까지','내일까지'];
-const STEPS=[['요청 접수','수행자가 부탁을 확인했어요'],['물건 사는 중','망원시장 입구에 도착했어요'],['전달하러 가는 중','가는 길에 들르는 중이에요'],['전달 완료','문 앞에 두고 사진을 보냈어요']];
+const STEPS=[['요청 접수','수행자가 부탁을 확인했어요'],['물건 사는 중','양동시장 입구에 도착했어요'],['전달하러 가는 중','가는 길에 들르는 중이에요'],['전달 완료','문 앞에 두고 사진을 보냈어요']];
 const TAGS=['친절해요','빨라요','꼼꼼해요','또 부탁할래요'];
 const TITLES={future:'한김에의 내일',req:'심부름 부탁하기',match:'같은 길 가는 이웃',pay:'결제 확인',track:'진행 상황',review:'후기 남기기',list:'내역',me:'내 정보'};
 
 // ── 지금 고른 것들을 기억하는 곳 ──────────────
-const st={recv:0,joined:new Set(),mode:0,when:0,fee:3000,pick:-1,step:0,stars:0,tags:new Set(),hist:[]};
+const st={me:{...HOME},located:false,recv:0,joined:new Set(),mode:0,when:0,fee:3000,pick:-1,step:0,stars:0,tags:new Set(),hist:[]};
 const hist=[];
 const esc=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
@@ -55,13 +61,53 @@ function go(id){
   hist.push(id);
   document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t.dataset.go===id||(t.dataset.go==='home'&&!root&&id!=='req')));
   window.scrollTo(0,0);
+  if(id==='home'&&map)setTimeout(()=>map.invalidateSize(),50);
   if(id==='match')drawMatch();if(id==='pay')drawPay();if(id==='track')drawTrack();if(id==='review')drawReview();if(id==='list')drawHist();
 }
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('on'),1800)}
 
 // ── 처음 열 때 그리기 ─────────────────────────
 $('#homeModes').innerHTML=MODES.map((m,i)=>`<button class="mode" data-m="${i}"><i>${m[2]}</i>${m[0]}<small>${m[1]}</small></button>`).join('');
-$('#nearby').innerHTML=NEAR.map(x=>`<div class="card"><div class="row"><div class="grow"><div class="t">${x.n}</div><div class="s">${x.r} · 내 길에서 ${x.d}</div></div><span class="money" style="color:var(--or)">${won(x.f)}</span></div></div>`).join('');
+// ── 위치 기능 ─────────────────────────────────
+// 두 지점 사이 거리(km)를 지구 둘레로 계산해요
+function km(a,b){const R=6371,r=Math.PI/180,dLa=(b.lat-a.lat)*r,dLo=(b.lng-a.lng)*r;
+  const h=Math.sin(dLa/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dLo/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
+const kmTxt=d=>d<0.05?'바로 근처':d<1?Math.round(d*1000/10)*10+'m':d.toFixed(1)+'km';
+// 내 위치에서 가까운 순으로 3개 보여 줘요
+function drawNearby(){
+  const list=NEAR.map(x=>({...x,k:km(st.me,x)})).sort((a,b)=>a.k-b.k).slice(0,3);
+  $('#nearby').innerHTML=list.map(x=>`<div class="card"><div class="row"><div class="grow"><div class="t">${x.n}</div><div class="s">${x.r} · 내 길에서 ${x.d}</div></div><div style="text-align:right"><div class="money" style="color:var(--or)">${won(x.f)}</div><span class="dist">${kmTxt(x.k)}</span></div></div></div>`).join('');
+  $('#nearCnt').textContent=list.length+'건';
+}
+// 지도 (인터넷이 안 되거나 지도 도구가 없으면 조용히 숨겨요)
+let map=null,meDot=null;
+function initMap(){
+  if(!window.L){$('#map').hidden=true;return}
+  map=L.map('map',{zoomControl:false,attributionControl:true}).setView([st.me.lat,st.me.lng],12);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap'}).addTo(map);
+  NEAR.forEach(x=>L.circleMarker([x.lat,x.lng],{radius:9,color:'#fff',weight:3,fillColor:'#16A34A',fillOpacity:1}).addTo(map).bindPopup(`<b>${x.n}</b><br>${x.r}<br>수고비 ${won(x.f)}`));
+  meDot=L.circleMarker([st.me.lat,st.me.lng],{radius:10,color:'#fff',weight:4,fillColor:'#1E2F5E',fillOpacity:1}).addTo(map).bindPopup('여기가 기준 위치예요');
+}
+function moveMe(){
+  if(!map)return;meDot.setLatLng([st.me.lat,st.me.lng]);
+  const near=NEAR.map(x=>({...x,k:km(st.me,x)})).sort((a,b)=>a.k-b.k).slice(0,3);
+  map.fitBounds(L.latLngBounds([[st.me.lat,st.me.lng],...near.map(x=>[x.lat,x.lng])]).pad(0.2));
+}
+// 휴대폰에 내 위치를 물어봐요 (처음엔 "허용할까요?" 창이 떠요)
+function locate(){
+  if(!navigator.geolocation){toast('이 기기에서는 위치를 찾을 수 없어요');return}
+  $('#locBtn').textContent='찾는 중…';
+  navigator.geolocation.getCurrentPosition(pos=>{
+    st.me={lat:pos.coords.latitude,lng:pos.coords.longitude,name:'내 위치'};st.located=true;
+    const far=km(st.me,HOME)>40;
+    $('#locName').textContent='📍 지금 내 위치';
+    $('#locNote').textContent=far?'지금은 광주광역시에서만 시범 운영 중이라 광주의 예시 부탁을 보여 드려요.':'내 위치에서 가까운 부탁부터 보여 드려요.';
+    $('#locBtn').textContent='다시 찾기';drawNearby();moveMe();toast('내 위치를 찾았어요');
+  },()=>{$('#locBtn').textContent='내 위치 찾기';toast('위치 사용이 꺼져 있어요. 광주시청 기준으로 보여 드려요')},{enableHighAccuracy:true,timeout:10000,maximumAge:60000});
+}
+drawNearby();initMap();
+$('#locBtn').onclick=locate;
+$('#toHere').onclick=()=>{if(!st.located){locate();toast('위치를 찾은 뒤 한 번 더 눌러 주세요');return}$('#to').value='지금 내 위치 근처';toast('받을 곳을 내 위치로 정했어요')};
 const drawModeChips=()=>$('#reqMode').innerHTML=MODES.map((m,i)=>`<button class="chip${i===st.mode?' sel':''}" data-rm="${i}">${m[0]}</button>`).join('');
 const drawWhen=()=>$('#when').innerHTML=WHEN.map((w,i)=>`<button class="chip${i===st.when?' sel':''}" data-w="${i}">${w}</button>`).join('');
 drawModeChips();drawWhen();
