@@ -269,7 +269,7 @@ function drawAcct(){
     if(up)res=await sb.auth.signUp({email,password,options:{data:{nickname:$('#nick').value.trim().slice(0,20)},emailRedirectTo:here()}});
     else res=await sb.auth.signInWithPassword({email,password});
     btn.disabled=false;
-    if(res.error){toast(authMsg(res.error.message));return}
+    if(res.error){console.warn('가입/로그인 오류:',res.error.code,res.error.message);toast(authMsg(res.error.message));return}
     if(up&&!res.data.session){toast('메일함에서 확인 링크를 눌러 주세요');st.authTab='in';drawAcct();return}
     toast(up?'가입을 환영해요!':'어서 오세요!');
   };
@@ -280,7 +280,8 @@ function authMsg(m){
   if(/not confirmed/i.test(m))return '메일함에서 확인 링크를 먼저 눌러 주세요';
   if(/already registered/i.test(m))return '이미 가입한 이메일이에요. 로그인해 주세요';
   if(/not authorized/i.test(m))return '지금은 확인 메일을 보낼 수 없는 이메일이에요 (시험 기간 설정 확인 필요)';
-  if(/rate limit/i.test(m))return '잠시 뒤에 다시 시도해 주세요 (요청이 너무 많아요)';
+  if(/email rate limit/i.test(m))return '확인 메일 보내기 한도(1시간 2통)를 넘었어요. 관리자: Supabase에서 Confirm email을 끄면 바로 가입돼요';
+  if(/rate limit|security purposes/i.test(m))return '잠시 뒤에 다시 시도해 주세요 (요청이 너무 많아요)';
   if(/Password/i.test(m))return '비밀번호는 6자 이상으로 해 주세요';
   return m;
 }
