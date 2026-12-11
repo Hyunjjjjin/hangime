@@ -211,6 +211,7 @@ function drawHist(){
 // ── 버튼 눌렀을 때 ────────────────────────────
 document.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.oauth){sb.auth.signInWithOAuth({provider:d.oauth,options:{redirectTo:here()}}).then(({error})=>{if(error)toast(/not enabled|provider/i.test(error.message)?'관리자: Supabase에서 '+(d.oauth==='kakao'?'카카오':'구글')+' 로그인을 먼저 켜 주세요':error.message)});return}
   if(d.chat){openChat(+d.chat);return}
   if(d.rv){const e=[...st.mine,...st.helping].find(x=>x.id===+d.rv);if(e){st.reviewFor=e;st.stars=0;st.tags.clear();go('review')}return}
   if(d.pick){st.pickMode=d.pick;document.querySelectorAll('[data-pick]').forEach(x=>x.classList.toggle('sel',x===b));$('#pickNote').textContent=`지도를 누르면 ${d.pick==='from'?'받는 곳':'전달할 곳'}이 그 자리로 바뀌어요.`;return}
@@ -243,7 +244,7 @@ $('#reqGo').onclick=async()=>{
     if(!st.user){toast('부탁을 올리려면 먼저 로그인해 주세요');go('me');return}
     const btn=$('#reqGo');btn.disabled=true;
     const {error}=await sb.from('errands').insert({
-      nickname:(st.user.user_metadata?.nickname||'').slice(0,20)||null,
+      nickname:myNick().slice(0,20)||null,
       mode:MODES[st.mode][0],title:($('#what').value.trim()||'사과 1봉지 사다 주기').slice(0,200),
       from_place:$('#from').value.trim().slice(0,100),to_place:$('#to').value.trim().slice(0,100),
       due:WHEN[st.when],fee:st.fee,...await pickedPlaces()});
@@ -271,6 +272,8 @@ hist.push('home');
 const C=window.HANGIME_CONFIG||{};
 const sb=(window.supabase&&C.supabaseUrl&&C.supabaseKey)?window.supabase.createClient(C.supabaseUrl,C.supabaseKey):null;
 const here=()=>location.origin+location.pathname;
+// 이메일·카카오·구글 어떤 방법으로 가입해도 이름을 찾아 써요
+function myNick(){const md=st.user?.user_metadata||{};return String(md.nickname||md.name||md.full_name||md.user_name||md.preferred_username||(st.user?.email||'').split('@')[0]||'')}
 
 // 모두가 볼 수 있는 '모집 중' 부탁을 최근 50개까지 가져와요
 async function loadErrands(){
@@ -325,7 +328,7 @@ function drawFind(){
 async function acceptErrand(id){
   if(!st.user){toast('부탁을 맡으려면 먼저 로그인해 주세요');go('me');return}
   if(!confirm('이 부탁을 맡을까요? 맡으면 다른 이웃에게는 안 보여요'))return;
-  const {error}=await sb.rpc('accept_errand',{p_id:id,p_nickname:(st.user.user_metadata?.nickname||'').slice(0,20)||null});
+  const {error}=await sb.rpc('accept_errand',{p_id:id,p_nickname:myNick().slice(0,20)||null});
   if(error){toast(/function|schema cache/i.test(error.message)?'관리자: 02_accept.sql 을 먼저 실행해 주세요':error.message);loadErrands();return}
   toast('부탁을 맡았어요! 내역에서 확인하세요');loadErrands();loadMine();
 }
@@ -362,7 +365,7 @@ function drawChat(){
 $('#chatForm').onsubmit=async ev=>{
   ev.preventDefault();const t=$('#chatIn').value.trim();if(!t||!chatErrand)return;
   $('#chatIn').value='';
-  const {data,error}=await sb.from('messages').insert({errand_id:chatErrand.id,body:t.slice(0,500),sender_nickname:(st.user.user_metadata?.nickname||'').slice(0,20)||null}).select().single();
+  const {data,error}=await sb.from('messages').insert({errand_id:chatErrand.id,body:t.slice(0,500),sender_nickname:myNick().slice(0,20)||null}).select().single();
   if(error){toast('보내지 못했어요: '+error.message);$('#chatIn').value=t;return}
   if(data&&!chatMsgs.some(m=>m.id===data.id)){chatMsgs.push(data);drawChat()}
 };
@@ -387,7 +390,7 @@ function drawAcct(){
   const box=$('#acct');
   if(!sb){box.innerHTML='<div class="s">저장 공간에 연결되지 않아 연습 모드로 보여 드려요.</div>';return}
   if(st.user){
-    const nick=st.user.user_metadata?.nickname||'이웃';
+    const nick=myNick()||'이웃';
     box.innerHTML=`<div class="row"><div class="av" style="background:var(--or)">${esc(nick[0])}</div><div class="grow"><div class="t">${esc(nick)} 님${rateTxt(st.user.id)}</div><div class="s">${esc(st.user.email||'')}</div></div><button class="chip small-btn" id="logout">로그아웃</button></div>`;
     $('#logout').onclick=async()=>{await sb.auth.signOut();toast('로그아웃했어요')};
     return;
@@ -400,7 +403,9 @@ function drawAcct(){
     <label class="f" for="pw">비밀번호 (6자 이상)</label><input class="in" id="pw" type="password" minlength="6" autocomplete="${up?'new-password':'current-password'}" required>
     <div style="height:14px"></div><button class="cta" type="submit">${up?'가입하기':'로그인'}</button>
   </form>
-  <p class="note">카카오·구글로 로그인하기는 다음 단계에서 붙일 거예요.</p>`;
+  <div class="or"><span>또는</span></div>
+  <button class="sns kakao" type="button" data-oauth="kakao">카카오로 시작하기</button>
+  <button class="sns google" type="button" data-oauth="google">구글로 시작하기</button>`;
   $('#authForm').onsubmit=async e=>{
     e.preventDefault();const btn=e.target.querySelector('button[type=submit]');btn.disabled=true;
     const email=$('#email').value.trim(),password=$('#pw').value;
