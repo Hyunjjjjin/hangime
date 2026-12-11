@@ -135,3 +135,12 @@ input[type=range]{width:100%;accent-color:var(--or);height:44px}
 .seg button.sel{background:var(--card);color:var(--or);box-shadow:0 1px 4px #0001}
 .new{display:inline-block;font-size:11px;font-weight:800;padding:1px 6px;border-radius:6px;background:var(--or);color:#fff;margin-right:4px;vertical-align:1px}
 .small-btn{min-height:36px;padding:4px 12px;font-size:13px}
+/* 채팅 */
+.chat{display:flex;flex-direction:column;gap:8px;padding:14px 0 90px}
+.msg{max-width:78%;padding:9px 13px;border-radius:16px;background:var(--card);border:1px solid var(--line);white-space:pre-wrap;overflow-wrap:anywhere}
+.msg.me{align-self:flex-end;background:var(--or);color:#fff;border-color:var(--or)}
+.msg small{display:block;font-size:11px;opacity:.7;margin-top:2px}
+.chatbar{position:fixed;bottom:64px;left:50%;transform:translateX(-50%);width:100%;max-width:430px;display:flex;gap:8px;padding:8px 12px;background:var(--bg);border-top:1px solid var(--line);z-index:5}
+.chatbar .cta{width:auto;min-height:48px;padding:0 16px;font-size:16px;flex:none}
+#s-chat:not(.on)~.chatbar{display:none}
+@media(min-width:520px){.chatbar{position:sticky;bottom:64px;transform:none;left:0}}
