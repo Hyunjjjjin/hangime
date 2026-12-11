@@ -279,6 +279,7 @@ function authMsg(m){
   if(/Invalid login/i.test(m))return '이메일이나 비밀번호가 맞지 않아요';
   if(/not confirmed/i.test(m))return '메일함에서 확인 링크를 먼저 눌러 주세요';
   if(/already registered/i.test(m))return '이미 가입한 이메일이에요. 로그인해 주세요';
+  if(/not authorized/i.test(m))return '지금은 확인 메일을 보낼 수 없는 이메일이에요 (시험 기간 설정 확인 필요)';
   if(/rate limit/i.test(m))return '잠시 뒤에 다시 시도해 주세요 (요청이 너무 많아요)';
   if(/Password/i.test(m))return '비밀번호는 6자 이상으로 해 주세요';
   return m;
