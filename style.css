@@ -148,3 +148,8 @@ input[type=range]{width:100%;accent-color:var(--or);height:44px}
 .badge{position:absolute;top:-6px;right:-6px;min-width:20px;height:20px;padding:0 5px;border-radius:99px;background:#e03131;color:#fff;font-size:12px;font-weight:800;line-height:20px;text-align:center}
 .noti{display:block;width:100%;text-align:left}
 .noti.unread{border-color:var(--or);background:var(--or-soft)}
+/* 사진 */
+.photo-in{display:block;border:1.5px dashed var(--line);border-radius:14px;padding:14px;text-align:center;cursor:pointer;background:var(--card);font-weight:700;color:var(--sub)}
+.photo-in input{position:absolute;opacity:0;width:1px;height:1px}
+.photo-in img,.ph{display:block;width:100%;max-height:220px;object-fit:cover;border-radius:12px}
+.ph{margin-top:10px;max-height:180px}

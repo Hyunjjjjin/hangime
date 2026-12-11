@@ -73,6 +73,11 @@
       <span class="dot o"></span><input class="in" id="to" value="상무지구 ○○아파트 근처" aria-label="전달할 곳">
     </div>
     <p class="s" style="margin:6px 0 0">⚠️ 올린 부탁은 이웃 모두에게 보여요. 동·호수 같은 자세한 주소는 적지 마세요.</p>
+    <div class="chips" style="margin-top:12px"><button class="chip sel" type="button" data-pick="from">🔵 받는 곳 찍기</button><button class="chip" type="button" data-pick="to">🟢 전달할 곳 찍기</button></div>
+    <div id="reqMap" class="map" aria-label="받는 곳과 전달할 곳 고르는 지도"></div>
+    <p class="s" style="margin:6px 0 0" id="pickNote">지도를 누르면 받는 곳이 그 자리로 바뀌어요.</p>
+    <label class="f">사진 (선택)</label>
+    <label class="photo-in"><input type="file" id="photo" accept="image/*"><span id="photoPrev">📷 사진 추가하기</span></label>
     <label class="f">언제까지?</label>
     <div class="chips" id="when"></div>
     <label class="f" for="fee">수고비</label>

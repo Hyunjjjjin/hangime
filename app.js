@@ -48,7 +48,7 @@ const TAGS=['친절해요','빨라요','꼼꼼해요','또 부탁할래요'];
 const TITLES={future:'한김에의 내일',req:'심부름 부탁하기',match:'같은 길 가는 이웃',pay:'결제 확인',track:'진행 상황',review:'후기 남기기',list:'내역',me:'내 정보',find:'부탁 찾기',chat:'대화하기',noti:'알림'};
 
 // ── 지금 고른 것들을 기억하는 곳 ──────────────
-const st={me:{...HOME},located:false,user:null,remote:[],mine:[],helping:[],fMode:-1,fDist:0,authTab:'up',recv:0,joined:new Set(),mode:0,when:0,fee:3000,pick:-1,step:0,stars:0,tags:new Set(),hist:[]};
+const st={pickFrom:null,pickTo:null,pickMode:'from',photo:null,me:{...HOME},located:false,user:null,remote:[],mine:[],helping:[],fMode:-1,fDist:0,authTab:'up',recv:0,joined:new Set(),mode:0,when:0,fee:3000,pick:-1,step:0,stars:0,tags:new Set(),hist:[]};
 const hist=[];
 const esc=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
@@ -63,7 +63,7 @@ function go(id){
   document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t.dataset.go===id||(t.dataset.go==='home'&&!root&&id!=='req')));
   window.scrollTo(0,0);
   if(id==='home'&&map)setTimeout(()=>map.invalidateSize(),50);
-  if(id==='match')drawMatch();if(id==='pay')drawPay();if(id==='track')drawTrack();if(id==='review')drawReview();if(id==='list')drawHist();if(id==='noti'&&typeof drawNoti==='function')drawNoti();if(id==='find'){drawFind();if(typeof sb!=='undefined'&&sb)loadErrands()}
+  if(id==='match')drawMatch();if(id==='pay')drawPay();if(id==='track')drawTrack();if(id==='review')drawReview();if(id==='list')drawHist();if(id==='req')setTimeout(initReqMap,60);if(id==='noti'&&typeof drawNoti==='function')drawNoti();if(id==='find'){drawFind();if(typeof sb!=='undefined'&&sb)loadErrands()}
 }
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('on'),1800)}
 
@@ -104,6 +104,45 @@ function initMap(){
   pins=L.layerGroup().addTo(map);drawPins();
   meDot=L.circleMarker([st.me.lat,st.me.lng],{radius:10,color:'#fff',weight:4,fillColor:'#1E2F5E',fillOpacity:1}).addTo(map).bindPopup('여기가 기준 위치예요');
 }
+// 부탁하기 화면 지도: 받는 곳(파랑)과 전달할 곳(초록)을 눌러서 골라요
+let reqMap=null,fromMk=null,toMk=null;
+function initReqMap(){
+  if(!window.L){$('#reqMap').hidden=true;$('#pickNote').hidden=true;document.querySelector('[data-pick]').parentElement.hidden=true;return}
+  const f=st.pickFrom||st.me;
+  if(reqMap){reqMap.invalidateSize();return}
+  reqMap=L.map('reqMap',{zoomControl:true}).setView([f.lat,f.lng],14);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap'}).addTo(reqMap);
+  fromMk=L.circleMarker([f.lat,f.lng],{radius:11,color:'#fff',weight:4,fillColor:'#1E2F5E',fillOpacity:1}).addTo(reqMap).bindTooltip('받는 곳');
+  reqMap.on('click',ev=>{
+    const p={lat:ev.latlng.lat,lng:ev.latlng.lng};
+    if(st.pickMode==='from'){st.pickFrom=p;fromMk.setLatLng(ev.latlng)}
+    else{st.pickTo=p;if(!toMk)toMk=L.circleMarker(ev.latlng,{radius:11,color:'#fff',weight:4,fillColor:'#16A34A',fillOpacity:1}).addTo(reqMap).bindTooltip('전달할 곳');else toMk.setLatLng(ev.latlng)}
+  });
+}
+async function pickedPlaces(){
+  const f=st.pickFrom||st.me,t=st.pickTo;
+  const o={lat:f.lat,lng:f.lng,to_lat:t?.lat??null,to_lng:t?.lng??null};
+  if(st.photo){const url=await uploadPhoto(st.photo);if(url)o.photo_url=url}
+  return o;
+}
+// 사진: 폰 사진을 작게 줄여서(최대 1280px) 올려요
+$('#photo').onchange=e=>{
+  const f=e.target.files[0];if(!f)return;
+  if(!/^image\//.test(f.type)){toast('사진 파일만 올릴 수 있어요');return}
+  st.photo=f;const u=URL.createObjectURL(f);
+  $('#photoPrev').innerHTML=`<img src="${u}" alt="올릴 사진 미리보기"><span class="s">다른 사진으로 바꾸려면 다시 누르세요</span>`;
+};
+function shrink(file){return new Promise((res,rej)=>{const img=new Image();img.onload=()=>{const k=Math.min(1,1280/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);c.toBlob(b=>b?res(b):rej(new Error('사진 변환 실패')),'image/jpeg',0.82)};img.onerror=()=>rej(new Error('사진을 읽지 못했어요'));img.src=URL.createObjectURL(file)})}
+async function uploadPhoto(file){
+  try{
+    const blob=await shrink(file);const path=`${st.user.id}/${Date.now()}.jpg`;
+    const {error}=await sb.storage.from('errand-photos').upload(path,blob,{contentType:'image/jpeg'});
+    if(error){toast(/bucket/i.test(error.message)?'관리자: 05_map_photo.sql 을 먼저 실행해 주세요 (사진 없이 올려요)':'사진을 올리지 못했어요: '+error.message);return null}
+    return sb.storage.from('errand-photos').getPublicUrl(path).data.publicUrl;
+  }catch(e){toast(e.message);return null}
+}
+// 저장 공간 주소로 시작하는 사진만 보여 줘요
+const photoOk=u=>typeof u==='string'&&!!C.supabaseUrl&&u.startsWith(C.supabaseUrl+'/storage/v1/object/public/errand-photos/');
 function moveMe(){
   if(!map)return;meDot.setLatLng([st.me.lat,st.me.lng]);
   const near=nearList().slice(0,3);
@@ -172,6 +211,7 @@ function drawHist(){
 document.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if(d.chat){openChat(+d.chat);return}
+  if(d.pick){st.pickMode=d.pick;document.querySelectorAll('[data-pick]').forEach(x=>x.classList.toggle('sel',x===b));$('#pickNote').textContent=`지도를 누르면 ${d.pick==='from'?'받는 곳':'전달할 곳'}이 그 자리로 바뀌어요.`;return}
   if(d.note!==undefined){openNote(+d.note);return}
   if(d.cancel){cancelErrand(+d.cancel);return}
   if(d.accept){acceptErrand(+d.accept);return}
@@ -204,10 +244,10 @@ $('#reqGo').onclick=async()=>{
       nickname:(st.user.user_metadata?.nickname||'').slice(0,20)||null,
       mode:MODES[st.mode][0],title:($('#what').value.trim()||'사과 1봉지 사다 주기').slice(0,200),
       from_place:$('#from').value.trim().slice(0,100),to_place:$('#to').value.trim().slice(0,100),
-      due:WHEN[st.when],fee:st.fee,lat:st.me.lat,lng:st.me.lng});
+      due:WHEN[st.when],fee:st.fee,...await pickedPlaces()});
     btn.disabled=false;
     if(error){toast('저장하지 못했어요: '+error.message);return}
-    toast('부탁이 올라갔어요! 이웃에게 보여요');loadErrands();loadMine();
+    toast('부탁이 올라갔어요! 이웃에게 보여요');st.photo=null;$('#photo').value='';$('#photoPrev').textContent='📷 사진 추가하기';loadErrands();loadMine();
   }else toast('들르미가 같은 길 가는 이웃 3명을 찾았어요');
   go('match')};
 $('#pick').onclick=()=>go('pay');
@@ -269,7 +309,7 @@ function drawFind(){
     .filter(x=>!st.fDist||x.k<=st.fDist)
     .sort((a,b)=>a.k-b.k);
   $('#fCnt').textContent=list.length;
-  box.innerHTML=list.length?list.map(({e,k})=>{const mine=st.user&&e.user_id===st.user.id;return `<div class="card"><div class="row"><div class="grow"><div class="t">${e.mode?`[${esc(e.mode)}] `:''}${esc(e.title)}</div><div class="s">${esc(e.from_place||'')} → ${esc(e.to_place||'')}</div><div class="s">${esc(e.due||'')} · ${esc(e.nickname||'이웃')} 님</div></div><div style="text-align:right"><div class="money" style="color:var(--or)">${won(e.fee||0)}</div><span class="dist">${kmTxt(k)}</span></div></div>${mine?'<div class="s" style="margin-top:8px">내가 올린 부탁이에요</div>':`<button class="cta" data-accept="${e.id}" style="margin-top:10px;min-height:48px;padding:10px;font-size:16px">제가 할게요</button>`}</div>`}).join(''):'<div class="card s" style="text-align:center"><div style="width:96px;height:96px;margin:6px auto"><svg class="dl"><use href="#dlm"/></svg></div>조건에 맞는 부탁이 아직 없어요.<br>종류나 거리를 바꿔 보세요.</div>';
+  box.innerHTML=list.length?list.map(({e,k})=>{const mine=st.user&&e.user_id===st.user.id;return `<div class="card"><div class="row"><div class="grow"><div class="t">${e.mode?`[${esc(e.mode)}] `:''}${esc(e.title)}</div><div class="s">${esc(e.from_place||'')} → ${esc(e.to_place||'')}</div><div class="s">${esc(e.due||'')} · ${esc(e.nickname||'이웃')} 님${e.to_lat!=null?` · 전달까지 ${kmTxt(km({lat:e.lat,lng:e.lng},{lat:e.to_lat,lng:e.to_lng}))}`:''}</div></div><div style="text-align:right"><div class="money" style="color:var(--or)">${won(e.fee||0)}</div><span class="dist">${kmTxt(k)}</span></div></div>${photoOk(e.photo_url)?`<img class="ph" src="${esc(e.photo_url)}" alt="부탁 사진" loading="lazy">`:''}${mine?'<div class="s" style="margin-top:8px">내가 올린 부탁이에요</div>':`<button class="cta" data-accept="${e.id}" style="margin-top:10px;min-height:48px;padding:10px;font-size:16px">제가 할게요</button>`}</div>`}).join(''):'<div class="card s" style="text-align:center"><div style="width:96px;height:96px;margin:6px auto"><svg class="dl"><use href="#dlm"/></svg></div>조건에 맞는 부탁이 아직 없어요.<br>종류나 거리를 바꿔 보세요.</div>';
 }
 async function acceptErrand(id){
   if(!st.user){toast('부탁을 맡으려면 먼저 로그인해 주세요');go('me');return}
