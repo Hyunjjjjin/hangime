@@ -45,15 +45,16 @@ const IDEAS=[
 const WHEN=['1시간 안에','오늘 저녁까지','내일까지'];
 const STEPS=[['요청 접수','수행자가 부탁을 확인했어요'],['물건 사는 중','양동시장 입구에 도착했어요'],['전달하러 가는 중','가는 길에 들르는 중이에요'],['전달 완료','문 앞에 두고 사진을 보냈어요']];
 const TAGS=['친절해요','빨라요','꼼꼼해요','또 부탁할래요'];
-const TITLES={future:'한김에의 내일',req:'심부름 부탁하기',match:'같은 길 가는 이웃',pay:'결제 확인',track:'진행 상황',review:'후기 남기기',list:'내역',me:'내 정보',find:'부탁 찾기'};
+const TITLES={future:'한김에의 내일',req:'심부름 부탁하기',match:'같은 길 가는 이웃',pay:'결제 확인',track:'진행 상황',review:'후기 남기기',list:'내역',me:'내 정보',find:'부탁 찾기',chat:'대화하기',noti:'알림'};
 
 // ── 지금 고른 것들을 기억하는 곳 ──────────────
-const st={me:{...HOME},located:false,user:null,remote:[],mine:[],helping:[],fMode:-1,fDist:0,authTab:'up',recv:0,joined:new Set(),mode:0,when:0,fee:3000,pick:-1,step:0,stars:0,tags:new Set(),hist:[]};
+const st={reviewFor:null,reviewed:new Set(),ratings:{},pickFrom:null,pickTo:null,pickMode:'from',photo:null,me:{...HOME},located:false,user:null,remote:[],mine:[],helping:[],fMode:-1,fDist:0,authTab:'up',recv:0,joined:new Set(),mode:0,when:0,fee:3000,pick:-1,step:0,stars:0,tags:new Set(),hist:[]};
 const hist=[];
 const esc=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 // ── 화면 바꾸기 ──────────────────────────────
 function go(id){
+  if(id!=='chat'&&typeof leaveChat==='function')leaveChat();
   document.querySelectorAll('.scr').forEach(s=>s.classList.toggle('on',s.id==='s-'+id));
   const root=['home','list','me','future','find'].includes(id);
   $('#logo').hidden=id!=='home';$('#ttl').hidden=id==='home';$('#ttl').textContent=TITLES[id]||'';
@@ -62,7 +63,7 @@ function go(id){
   document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t.dataset.go===id||(t.dataset.go==='home'&&!root&&id!=='req')));
   window.scrollTo(0,0);
   if(id==='home'&&map)setTimeout(()=>map.invalidateSize(),50);
-  if(id==='match')drawMatch();if(id==='pay')drawPay();if(id==='track')drawTrack();if(id==='review')drawReview();if(id==='list')drawHist();if(id==='find'){drawFind();if(typeof sb!=='undefined'&&sb)loadErrands()}
+  if(id==='match')drawMatch();if(id==='pay')drawPay();if(id==='track')drawTrack();if(id==='review')drawReview();if(id==='list')drawHist();if(id==='req')setTimeout(initReqMap,60);if(id==='noti'&&typeof drawNoti==='function')drawNoti();if(id==='find'){drawFind();if(typeof sb!=='undefined'&&sb)loadErrands()}
 }
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('on'),1800)}
 
@@ -103,6 +104,45 @@ function initMap(){
   pins=L.layerGroup().addTo(map);drawPins();
   meDot=L.circleMarker([st.me.lat,st.me.lng],{radius:10,color:'#fff',weight:4,fillColor:'#1E2F5E',fillOpacity:1}).addTo(map).bindPopup('여기가 기준 위치예요');
 }
+// 부탁하기 화면 지도: 받는 곳(파랑)과 전달할 곳(초록)을 눌러서 골라요
+let reqMap=null,fromMk=null,toMk=null;
+function initReqMap(){
+  if(!window.L){$('#reqMap').hidden=true;$('#pickNote').hidden=true;document.querySelector('[data-pick]').parentElement.hidden=true;return}
+  const f=st.pickFrom||st.me;
+  if(reqMap){reqMap.invalidateSize();return}
+  reqMap=L.map('reqMap',{zoomControl:true}).setView([f.lat,f.lng],14);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap'}).addTo(reqMap);
+  fromMk=L.circleMarker([f.lat,f.lng],{radius:11,color:'#fff',weight:4,fillColor:'#1E2F5E',fillOpacity:1}).addTo(reqMap).bindTooltip('받는 곳');
+  reqMap.on('click',ev=>{
+    const p={lat:ev.latlng.lat,lng:ev.latlng.lng};
+    if(st.pickMode==='from'){st.pickFrom=p;fromMk.setLatLng(ev.latlng)}
+    else{st.pickTo=p;if(!toMk)toMk=L.circleMarker(ev.latlng,{radius:11,color:'#fff',weight:4,fillColor:'#16A34A',fillOpacity:1}).addTo(reqMap).bindTooltip('전달할 곳');else toMk.setLatLng(ev.latlng)}
+  });
+}
+async function pickedPlaces(){
+  const f=st.pickFrom||st.me,t=st.pickTo;
+  const o={lat:f.lat,lng:f.lng,to_lat:t?.lat??null,to_lng:t?.lng??null};
+  if(st.photo){const url=await uploadPhoto(st.photo);if(url)o.photo_url=url}
+  return o;
+}
+// 사진: 폰 사진을 작게 줄여서(최대 1280px) 올려요
+$('#photo').onchange=e=>{
+  const f=e.target.files[0];if(!f)return;
+  if(!/^image\//.test(f.type)){toast('사진 파일만 올릴 수 있어요');return}
+  st.photo=f;const u=URL.createObjectURL(f);
+  $('#photoPrev').innerHTML=`<img src="${u}" alt="올릴 사진 미리보기"><span class="s">다른 사진으로 바꾸려면 다시 누르세요</span>`;
+};
+function shrink(file){return new Promise((res,rej)=>{const img=new Image();img.onload=()=>{const k=Math.min(1,1280/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);c.toBlob(b=>b?res(b):rej(new Error('사진 변환 실패')),'image/jpeg',0.82)};img.onerror=()=>rej(new Error('사진을 읽지 못했어요'));img.src=URL.createObjectURL(file)})}
+async function uploadPhoto(file){
+  try{
+    const blob=await shrink(file);const path=`${st.user.id}/${Date.now()}.jpg`;
+    const {error}=await sb.storage.from('errand-photos').upload(path,blob,{contentType:'image/jpeg'});
+    if(error){toast(/bucket/i.test(error.message)?'관리자: 05_map_photo.sql 을 먼저 실행해 주세요 (사진 없이 올려요)':'사진을 올리지 못했어요: '+error.message);return null}
+    return sb.storage.from('errand-photos').getPublicUrl(path).data.publicUrl;
+  }catch(e){toast(e.message);return null}
+}
+// 저장 공간 주소로 시작하는 사진만 보여 줘요
+const photoOk=u=>typeof u==='string'&&!!C.supabaseUrl&&u.startsWith(C.supabaseUrl+'/storage/v1/object/public/errand-photos/');
 function moveMe(){
   if(!map)return;meDot.setLatLng([st.me.lat,st.me.lng]);
   const near=nearList().slice(0,3);
@@ -154,7 +194,8 @@ function drawTrack(){
   $('#next').textContent=st.step>=STEPS.length-1?'받았어요! 후기 남기기':'다음 단계 보기';
 }
 function drawReview(){
-  const p=PERF[st.pick]||PERF[0];$('#rvAv').textContent=p.n[0];$('#rvAv').style.background=p.c;$('#rvName').textContent=p.n+' 님';
+  if(st.reviewFor){const nm=otherName(st.reviewFor);$('#rvAv').textContent=nm[0];$('#rvAv').style.background='var(--or)';$('#rvName').textContent=nm+' 님';}
+  else{const p=PERF[st.pick]||PERF[0];$('#rvAv').textContent=p.n[0];$('#rvAv').style.background=p.c;$('#rvName').textContent=p.n+' 님';}
   $('#stars').innerHTML=[1,2,3,4,5].map(n=>`<button class="star${n<=st.stars?' on':''}" data-s="${n}" aria-label="별 ${n}개">★</button>`).join('');
   $('#tags').innerHTML=TAGS.map(t=>`<button class="chip${st.tags.has(t)?' sel':''}" data-t="${t}">${t}</button>`).join('');
 }
@@ -170,6 +211,11 @@ function drawHist(){
 // ── 버튼 눌렀을 때 ────────────────────────────
 document.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.oauth){sb.auth.signInWithOAuth({provider:d.oauth,options:{redirectTo:here()}}).then(({error})=>{if(error)toast(/not enabled|provider/i.test(error.message)?'관리자: Supabase에서 '+(d.oauth==='kakao'?'카카오':'구글')+' 로그인을 먼저 켜 주세요':error.message)});return}
+  if(d.chat){openChat(+d.chat);return}
+  if(d.rv){const e=[...st.mine,...st.helping].find(x=>x.id===+d.rv);if(e){st.reviewFor=e;st.stars=0;st.tags.clear();go('review')}return}
+  if(d.pick){st.pickMode=d.pick;document.querySelectorAll('[data-pick]').forEach(x=>x.classList.toggle('sel',x===b));$('#pickNote').textContent=`지도를 누르면 ${d.pick==='from'?'받는 곳':'전달할 곳'}이 그 자리로 바뀌어요.`;return}
+  if(d.note!==undefined){openNote(+d.note);return}
   if(d.cancel){cancelErrand(+d.cancel);return}
   if(d.accept){acceptErrand(+d.accept);return}
   if(d.giveup){errandAct('give_up_errand',+d.giveup,'이 부탁을 내려놓을까요? 다시 모집 중이 돼요','부탁을 내려놓았어요');return}
@@ -190,7 +236,7 @@ document.addEventListener('click',e=>{
   if(d.t){st.tags.has(d.t)?st.tags.delete(d.t):st.tags.add(d.t);drawReview();return}
 });
 $('#back').onclick=()=>{hist.pop();const p=hist.pop()||'home';go(p)};
-$('#bell').onclick=()=>toast('새 알림: 퇴근길에 부탁 1건이 있어요');
+$('#bell').onclick=()=>go('noti');
 $('#fee').oninput=e=>{st.fee=+e.target.value;$('#feeV').textContent=won(st.fee)};
 $('#reqGo').onclick=async()=>{
   if(!$('#from').value.trim()||!$('#to').value.trim()){toast('어디서 어디로 갈지 적어 주세요');return}
@@ -198,19 +244,23 @@ $('#reqGo').onclick=async()=>{
     if(!st.user){toast('부탁을 올리려면 먼저 로그인해 주세요');go('me');return}
     const btn=$('#reqGo');btn.disabled=true;
     const {error}=await sb.from('errands').insert({
-      nickname:(st.user.user_metadata?.nickname||'').slice(0,20)||null,
+      nickname:myNick().slice(0,20)||null,
       mode:MODES[st.mode][0],title:($('#what').value.trim()||'사과 1봉지 사다 주기').slice(0,200),
       from_place:$('#from').value.trim().slice(0,100),to_place:$('#to').value.trim().slice(0,100),
-      due:WHEN[st.when],fee:st.fee,lat:st.me.lat,lng:st.me.lng});
+      due:WHEN[st.when],fee:st.fee,...await pickedPlaces()});
     btn.disabled=false;
     if(error){toast('저장하지 못했어요: '+error.message);return}
-    toast('부탁이 올라갔어요! 이웃에게 보여요');loadErrands();loadMine();
+    toast('부탁이 올라갔어요! 이웃에게 보여요');st.photo=null;$('#photo').value='';$('#photoPrev').textContent='📷 사진 추가하기';loadErrands();loadMine();
   }else toast('들르미가 같은 길 가는 이웃 3명을 찾았어요');
   go('match')};
 $('#pick').onclick=()=>go('pay');
 $('#payGo').onclick=()=>{STEPS[3][1]=st.recv?'냉장고 거점에 넣었어요. QR로 열어 찾아가세요':'문 앞에 두고 사진을 보냈어요';toast('결제 완료 (연습용)');st.step=0;go('track')};
 $('#next').onclick=()=>{if(st.step>=STEPS.length-1){go('review');return}st.step++;drawTrack()};
-$('#rvGo').onclick=()=>{if(!st.stars){toast('별점을 눌러 주세요');return}
+$('#rvGo').onclick=async()=>{if(!st.stars){toast('별점을 눌러 주세요');return}
+  if(st.reviewFor){const e=st.reviewFor;
+    const {error}=await sb.from('reviews').insert({errand_id:e.id,reviewee_id:e.user_id===st.user.id?e.helper_id:e.user_id,stars:st.stars,tags:[...st.tags],body:$('#rvText').value.trim().slice(0,300)||null});
+    if(error){toast(/relation|schema cache/i.test(error.message)?'관리자: 06_reviews.sql 을 먼저 실행해 주세요':/duplicate|unique/i.test(error.message)?'이미 후기를 남겼어요':'후기를 남기지 못했어요: '+error.message);return}
+    st.reviewFor=null;$('#rvText').value='';toast('고마운 마음이 전달됐어요');loadMine();go('list');return}
   st.hist.unshift({w:esc($('#what').value.trim()||'사과 1봉지 사다 주기'),p:(PERF[st.pick]||PERF[0]).n,s:st.stars,t:cost().tot});
   $('#rvText').value='';toast('고마운 마음이 전달됐어요');go('list')};
 $('#usePt').onclick=()=>toast('제휴 가게에서 쓰면 5% 더 얹어 드려요 (예시)');
@@ -222,6 +272,8 @@ hist.push('home');
 const C=window.HANGIME_CONFIG||{};
 const sb=(window.supabase&&C.supabaseUrl&&C.supabaseKey)?window.supabase.createClient(C.supabaseUrl,C.supabaseKey):null;
 const here=()=>location.origin+location.pathname;
+// 이메일·카카오·구글 어떤 방법으로 가입해도 이름을 찾아 써요
+function myNick(){const md=st.user?.user_metadata||{};return String(md.nickname||md.name||md.full_name||md.user_name||md.preferred_username||(st.user?.email||'').split('@')[0]||'')}
 
 // 모두가 볼 수 있는 '모집 중' 부탁을 최근 50개까지 가져와요
 async function loadErrands(){
@@ -229,6 +281,7 @@ async function loadErrands(){
   const {data,error}=await sb.from('errands').select('*').eq('status','open').order('created_at',{ascending:false}).limit(50);
   if(error){console.warn('부탁 불러오기 실패',error.message);return}
   st.remote=data||[];drawNearby();drawFind();
+  loadRatings(st.remote.map(e=>e.user_id)).then(drawFind);
 }
 // 내가 올린 부탁 (내역 화면)
 async function loadMine(){
@@ -236,7 +289,11 @@ async function loadMine(){
   const [a,b]=await Promise.all([
     sb.from('errands').select('*').eq('user_id',st.user.id).order('created_at',{ascending:false}).limit(50),
     sb.from('errands').select('*').eq('helper_id',st.user.id).order('created_at',{ascending:false}).limit(50)]);
-  st.mine=a.data||[];st.helping=b.data||[];drawMine();
+  st.mine=a.data||[];st.helping=b.data||[];
+  const r=await sb.from('reviews').select('errand_id').eq('reviewer_id',st.user.id).limit(200);
+  st.reviewed=new Set((r.data||[]).map(x=>x.errand_id));
+  await loadRatings([st.user.id,...st.mine.map(e=>e.helper_id),...st.helping.map(e=>e.user_id)]);
+  drawMine();drawAcct();
 }
 const STATUS={open:'모집 중',matched:'맡은 이웃 있음',done:'완료',canceled:'내림'};
 function drawMine(){
@@ -244,13 +301,13 @@ function drawMine(){
   const box=$('#myErr');if(!box)return;
   if(!sb){box.innerHTML='<div class="card s">저장 공간에 연결되지 않았어요.</div>';return}
   if(!st.user){box.innerHTML='<div class="card s" style="text-align:center">로그인하면 내가 올린 부탁이 여기에 모여요.<button class="ghost" data-go="me">로그인하러 가기</button></div>';return}
-  box.innerHTML=st.mine.length?st.mine.map(e=>`<div class="card"><div class="row"><div class="grow"><div class="t">${esc(e.title)}</div><div class="s">${esc(e.from_place||'')} → ${esc(e.to_place||'')} · ${new Date(e.created_at).toLocaleDateString('ko-KR')}</div></div><div style="text-align:right"><div class="money">${won(e.fee||0)}</div><span class="pill${e.status==='open'?'':' n'}">${STATUS[e.status]||e.status}</span></div></div>${e.status==='matched'?`<div class="safe" style="margin:10px 0 0"><b>연결</b><span>${esc(e.helper_nickname||'이웃')} 님이 맡았어요.</span></div><button class="chip small-btn" data-finish="${e.id}" style="margin-top:8px">받았어요 (완료)</button>`:''}${e.status==='open'?`<button class="chip small-btn" data-cancel="${e.id}" style="margin-top:8px">부탁 내리기</button>`:''}</div>`).join(''):'<div class="card s" style="text-align:center"><div style="width:96px;height:96px;margin:6px auto"><svg class="dl"><use href="#dlm"/></svg></div>들르미가 기다리고 있어요.<br>첫 부탁을 올려 보세요!</div>';
+  box.innerHTML=st.mine.length?st.mine.map(e=>`<div class="card"><div class="row"><div class="grow"><div class="t">${esc(e.title)}</div><div class="s">${esc(e.from_place||'')} → ${esc(e.to_place||'')} · ${new Date(e.created_at).toLocaleDateString('ko-KR')}</div></div><div style="text-align:right"><div class="money">${won(e.fee||0)}</div><span class="pill${e.status==='open'?'':' n'}">${STATUS[e.status]||e.status}</span></div></div>${e.status==='matched'?`<div class="safe" style="margin:10px 0 0"><b>연결</b><span>${esc(e.helper_nickname||'이웃')} 님${rateTxt(e.helper_id)}이 맡았어요.</span></div><div class="row" style="margin-top:8px;gap:8px"><button class="chip small-btn" data-chat="${e.id}">💬 대화하기</button><button class="chip small-btn" data-finish="${e.id}">받았어요 (완료)</button></div>`:''}${e.status==='done'&&e.helper_id?`<div class="row" style="margin-top:8px;gap:8px"><button class="chip small-btn" data-chat="${e.id}">💬 대화 보기</button>${reviewBtn(e)}</div>`:''}${e.status==='open'?`<button class="chip small-btn" data-cancel="${e.id}" style="margin-top:8px">부탁 내리기</button>`:''}</div>`).join(''):'<div class="card s" style="text-align:center"><div style="width:96px;height:96px;margin:6px auto"><svg class="dl"><use href="#dlm"/></svg></div>들르미가 기다리고 있어요.<br>첫 부탁을 올려 보세요!</div>';
 }
 // 내가 맡은 부탁
 function drawHelping(){
   const box=$('#myHelp');if(!box)return;
   if(!sb||!st.user){box.innerHTML='<div class="card s" style="text-align:center">로그인하면 내가 맡은 부탁이 여기에 모여요.</div>';return}
-  box.innerHTML=st.helping.length?st.helping.map(e=>`<div class="card"><div class="row"><div class="grow"><div class="t">${e.mode?`[${esc(e.mode)}] `:''}${esc(e.title)}</div><div class="s">${esc(e.from_place||'')} → ${esc(e.to_place||'')} · ${esc(e.due||'')} · ${esc(e.nickname||'이웃')} 님 부탁</div></div><div style="text-align:right"><div class="money" style="color:var(--or)">${won(e.fee||0)}</div><span class="pill${e.status==='matched'?'':' n'}">${e.status==='matched'?'진행 중':STATUS[e.status]||e.status}</span></div></div>${e.status==='matched'?`<div class="row" style="margin-top:8px;gap:8px"><button class="chip small-btn" data-finish="${e.id}">전달 완료</button><button class="chip small-btn" data-giveup="${e.id}">못 하게 됐어요</button></div>`:''}</div>`).join(''):'<div class="card s" style="text-align:center">아직 맡은 부탁이 없어요.<button class="ghost" data-go="find">부탁 찾으러 가기</button></div>';
+  box.innerHTML=st.helping.length?st.helping.map(e=>`<div class="card"><div class="row"><div class="grow"><div class="t">${e.mode?`[${esc(e.mode)}] `:''}${esc(e.title)}</div><div class="s">${esc(e.from_place||'')} → ${esc(e.to_place||'')} · ${esc(e.due||'')} · ${esc(e.nickname||'이웃')} 님 부탁</div></div><div style="text-align:right"><div class="money" style="color:var(--or)">${won(e.fee||0)}</div><span class="pill${e.status==='matched'?'':' n'}">${e.status==='matched'?'진행 중':STATUS[e.status]||e.status}</span></div></div>${e.status==='matched'?`<div class="row" style="margin-top:8px;gap:8px;flex-wrap:wrap"><button class="chip small-btn" data-chat="${e.id}">💬 대화하기</button><button class="chip small-btn" data-finish="${e.id}">전달 완료</button><button class="chip small-btn" data-giveup="${e.id}">못 하게 됐어요</button></div>`:''}${e.status==='done'?`<div class="row" style="margin-top:8px;gap:8px"><button class="chip small-btn" data-chat="${e.id}">💬 대화 보기</button>${reviewBtn(e)}</div>`:''}</div>`).join(''):'<div class="card s" style="text-align:center">아직 맡은 부탁이 없어요.<button class="ghost" data-go="find">부탁 찾으러 가기</button></div>';
 }
 
 // ── 부탁 찾기 (수행자) ─────────────────────────
@@ -266,12 +323,12 @@ function drawFind(){
     .filter(x=>!st.fDist||x.k<=st.fDist)
     .sort((a,b)=>a.k-b.k);
   $('#fCnt').textContent=list.length;
-  box.innerHTML=list.length?list.map(({e,k})=>{const mine=st.user&&e.user_id===st.user.id;return `<div class="card"><div class="row"><div class="grow"><div class="t">${e.mode?`[${esc(e.mode)}] `:''}${esc(e.title)}</div><div class="s">${esc(e.from_place||'')} → ${esc(e.to_place||'')}</div><div class="s">${esc(e.due||'')} · ${esc(e.nickname||'이웃')} 님</div></div><div style="text-align:right"><div class="money" style="color:var(--or)">${won(e.fee||0)}</div><span class="dist">${kmTxt(k)}</span></div></div>${mine?'<div class="s" style="margin-top:8px">내가 올린 부탁이에요</div>':`<button class="cta" data-accept="${e.id}" style="margin-top:10px;min-height:48px;padding:10px;font-size:16px">제가 할게요</button>`}</div>`}).join(''):'<div class="card s" style="text-align:center"><div style="width:96px;height:96px;margin:6px auto"><svg class="dl"><use href="#dlm"/></svg></div>조건에 맞는 부탁이 아직 없어요.<br>종류나 거리를 바꿔 보세요.</div>';
+  box.innerHTML=list.length?list.map(({e,k})=>{const mine=st.user&&e.user_id===st.user.id;return `<div class="card"><div class="row"><div class="grow"><div class="t">${e.mode?`[${esc(e.mode)}] `:''}${esc(e.title)}</div><div class="s">${esc(e.from_place||'')} → ${esc(e.to_place||'')}</div><div class="s">${esc(e.due||'')} · ${esc(e.nickname||'이웃')} 님${rateTxt(e.user_id)}${e.to_lat!=null?` · 전달까지 ${kmTxt(km({lat:e.lat,lng:e.lng},{lat:e.to_lat,lng:e.to_lng}))}`:''}</div></div><div style="text-align:right"><div class="money" style="color:var(--or)">${won(e.fee||0)}</div><span class="dist">${kmTxt(k)}</span></div></div>${photoOk(e.photo_url)?`<img class="ph" src="${esc(e.photo_url)}" alt="부탁 사진" loading="lazy">`:''}${mine?'<div class="s" style="margin-top:8px">내가 올린 부탁이에요</div>':`<button class="cta" data-accept="${e.id}" style="margin-top:10px;min-height:48px;padding:10px;font-size:16px">제가 할게요</button>`}</div>`}).join(''):'<div class="card s" style="text-align:center"><div style="width:96px;height:96px;margin:6px auto"><svg class="dl"><use href="#dlm"/></svg></div>조건에 맞는 부탁이 아직 없어요.<br>종류나 거리를 바꿔 보세요.</div>';
 }
 async function acceptErrand(id){
   if(!st.user){toast('부탁을 맡으려면 먼저 로그인해 주세요');go('me');return}
   if(!confirm('이 부탁을 맡을까요? 맡으면 다른 이웃에게는 안 보여요'))return;
-  const {error}=await sb.rpc('accept_errand',{p_id:id,p_nickname:(st.user.user_metadata?.nickname||'').slice(0,20)||null});
+  const {error}=await sb.rpc('accept_errand',{p_id:id,p_nickname:myNick().slice(0,20)||null});
   if(error){toast(/function|schema cache/i.test(error.message)?'관리자: 02_accept.sql 을 먼저 실행해 주세요':error.message);loadErrands();return}
   toast('부탁을 맡았어요! 내역에서 확인하세요');loadErrands();loadMine();
 }
@@ -280,6 +337,46 @@ async function errandAct(fn,id,ask,done){
   const {error}=await sb.rpc(fn,{p_id:id});
   if(error){toast(error.message);return}
   toast(done);loadErrands();loadMine();
+}
+// ── 채팅 ──────────────────────────────────────
+let chatCh=null,chatErrand=null,chatMsgs=[];
+function leaveChat(){if(chatCh&&sb){sb.removeChannel(chatCh)}chatCh=null;chatErrand=null}
+async function openChat(id){
+  if(!sb||!st.user){toast('로그인이 필요해요');go('me');return}
+  const e=[...st.mine,...st.helping].find(x=>x.id===id);if(!e)return;
+  go('chat');chatErrand=e;chatMsgs=[];
+  const other=e.user_id===st.user.id?(e.helper_nickname||'맡은 이웃'):(e.nickname||'부탁한 이웃');
+  $('#chatHead').innerHTML=`<div class="t">${e.mode?`[${esc(e.mode)}] `:''}${esc(e.title)}</div><div class="s">${esc(other)} 님과의 대화 · ${esc(e.from_place||'')} → ${esc(e.to_place||'')}</div>`;
+  $('#ttl').textContent=other+' 님';
+  $('#chatList').innerHTML='<div class="s" style="text-align:center">불러오는 중…</div>';
+  const {data,error}=await sb.from('messages').select('*').eq('errand_id',id).order('created_at',{ascending:true}).limit(200);
+  if(chatErrand!==e)return;
+  if(error){$('#chatList').innerHTML=`<div class="card s">${/relation|schema cache/i.test(error.message)?'관리자: 03_chat.sql 을 먼저 실행해 주세요':esc(error.message)}</div>`;return}
+  chatMsgs=data||[];drawChat();
+  chatCh=sb.channel('chat-'+id).on('postgres_changes',{event:'INSERT',schema:'public',table:'messages',filter:'errand_id=eq.'+id},p=>{
+    if(!chatMsgs.some(m=>m.id===p.new.id)){chatMsgs.push(p.new);drawChat()}
+  }).subscribe();
+}
+function drawChat(){
+  const me=st.user?.id;
+  $('#chatList').innerHTML=chatMsgs.length?chatMsgs.map(m=>`<div class="msg${m.sender_id===me?' me':''}">${esc(m.body)}<small>${m.sender_id===me?'나':esc(m.sender_nickname||'이웃')} · ${new Date(m.created_at).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'})}</small></div>`).join(''):'<div class="s" style="text-align:center">첫 메시지를 보내 보세요. 만날 장소와 시간을 정하면 좋아요.<br>⚠️ 계좌번호·주민번호는 보내지 마세요.</div>';
+  window.scrollTo(0,document.body.scrollHeight);
+}
+$('#chatForm').onsubmit=async ev=>{
+  ev.preventDefault();const t=$('#chatIn').value.trim();if(!t||!chatErrand)return;
+  $('#chatIn').value='';
+  const {data,error}=await sb.from('messages').insert({errand_id:chatErrand.id,body:t.slice(0,500),sender_nickname:myNick().slice(0,20)||null}).select().single();
+  if(error){toast('보내지 못했어요: '+error.message);$('#chatIn').value=t;return}
+  if(data&&!chatMsgs.some(m=>m.id===data.id)){chatMsgs.push(data);drawChat()}
+};
+// ── 후기·별점 ─────────────────────────────────
+const otherName=e=>st.user&&e.user_id===st.user.id?(e.helper_nickname||'맡은 이웃'):(e.nickname||'부탁한 이웃');
+const reviewBtn=e=>st.reviewed.has(e.id)?'<span class="s">후기 남김 ✓</span>':`<button class="chip small-btn" data-rv="${e.id}">⭐ 후기 남기기</button>`;
+function rateTxt(uid){const r=st.ratings[uid];return r?` <span class="s">★${r.avg_stars} (${r.review_count})</span>`:''}
+async function loadRatings(ids){
+  if(!sb)return;ids=[...new Set(ids.filter(Boolean))].filter(i=>!(i in st.ratings));if(!ids.length)return;
+  const {data,error}=await sb.from('user_ratings').select('*').in('user_id',ids);
+  if(error)return;ids.forEach(i=>st.ratings[i]=null);(data||[]).forEach(r=>st.ratings[r.user_id]=r);
 }
 async function cancelErrand(id){
   if(!confirm('이 부탁을 내릴까요?'))return;
@@ -293,8 +390,8 @@ function drawAcct(){
   const box=$('#acct');
   if(!sb){box.innerHTML='<div class="s">저장 공간에 연결되지 않아 연습 모드로 보여 드려요.</div>';return}
   if(st.user){
-    const nick=st.user.user_metadata?.nickname||'이웃';
-    box.innerHTML=`<div class="row"><div class="av" style="background:var(--or)">${esc(nick[0])}</div><div class="grow"><div class="t">${esc(nick)} 님</div><div class="s">${esc(st.user.email||'')}</div></div><button class="chip small-btn" id="logout">로그아웃</button></div>`;
+    const nick=myNick()||'이웃';
+    box.innerHTML=`<div class="row"><div class="av" style="background:var(--or)">${esc(nick[0])}</div><div class="grow"><div class="t">${esc(nick)} 님${rateTxt(st.user.id)}</div><div class="s">${esc(st.user.email||'')}</div></div><button class="chip small-btn" id="logout">로그아웃</button></div>`;
     $('#logout').onclick=async()=>{await sb.auth.signOut();toast('로그아웃했어요')};
     return;
   }
@@ -306,7 +403,9 @@ function drawAcct(){
     <label class="f" for="pw">비밀번호 (6자 이상)</label><input class="in" id="pw" type="password" minlength="6" autocomplete="${up?'new-password':'current-password'}" required>
     <div style="height:14px"></div><button class="cta" type="submit">${up?'가입하기':'로그인'}</button>
   </form>
-  <p class="note">카카오·구글로 로그인하기는 다음 단계에서 붙일 거예요.</p>`;
+  <div class="or"><span>또는</span></div>
+  <button class="sns kakao" type="button" data-oauth="kakao">카카오로 시작하기</button>
+  <button class="sns google" type="button" data-oauth="google">구글로 시작하기</button>`;
   $('#authForm').onsubmit=async e=>{
     e.preventDefault();const btn=e.target.querySelector('button[type=submit]');btn.disabled=true;
     const email=$('#email').value.trim(),password=$('#pw').value;
@@ -331,9 +430,69 @@ function authMsg(m){
   return m;
 }
 function onUser(user){
-  st.user=user||null;drawAcct();loadMine();
+  const changed=(st.user?.id||null)!==(user?.id||null);
+  st.user=user||null;drawAcct();loadMine();if(changed||!liveCh)startLive();
   $('#reqNote').textContent=!sb?'연습 모드예요. 부탁이 저장되지 않아요.':st.user?'올린 부탁은 저장되고, 이웃 모두에게 보여요.':'부탁을 올리려면 내 정보 탭에서 로그인해 주세요.';
 }
+// ── 알림 ──────────────────────────────────────
+// 앱이 열려 있는 동안 실시간으로 받아요. 받은 알림은 이 폰에만 저장돼요.
+const NEAR_KM=5;
+const NKEY='hangime_notes';
+let notes=[];try{notes=JSON.parse(localStorage.getItem(NKEY)||'[]')}catch{notes=[]}
+function saveNotes(){notes=notes.slice(0,50);try{localStorage.setItem(NKEY,JSON.stringify(notes))}catch{}drawBadge()}
+function drawBadge(){const n=notes.filter(x=>!x.read).length;$('#badge').hidden=!n;$('#badge').textContent=n>9?'9+':n}
+function notify(kind,title,body,errand){
+  notes.unshift({id:Date.now()+Math.random(),kind,title,body,errand,at:new Date().toISOString(),read:false});saveNotes();
+  toast(title);
+  if(document.hidden&&'Notification' in window&&Notification.permission==='granted'&&navigator.serviceWorker){
+    navigator.serviceWorker.ready.then(r=>r.showNotification('한김에 · '+title,{body,tag:kind+(errand||''),icon:undefined})).catch(()=>{});
+  }
+  if($('#s-noti').classList.contains('on'))drawNoti();
+}
+function drawNoti(){
+  const perm='Notification' in window?Notification.permission:'unsupported';
+  $('#pushCard').innerHTML=perm==='granted'?'<div class="t">🔔 폰 알림이 켜져 있어요</div><div class="s">앱을 열어 둔 동안(다른 앱을 보고 있어도) 폰 알림창에 알려 드려요. 앱을 완전히 닫으면 알림이 오지 않아요.</div>'
+    :perm==='unsupported'?'<div class="t">이 브라우저는 폰 알림을 지원하지 않아요</div><div class="s">앱 안의 빨간 숫자로 알려 드릴게요. 아이폰은 사파리에서 공유 → 홈 화면에 추가 후 열면 켤 수 있어요.</div>'
+    :perm==='denied'?'<div class="t">폰 알림이 막혀 있어요</div><div class="s">브라우저 주소창 옆 자물쇠 → 알림 → 허용으로 바꿔 주세요.</div>'
+    :'<div class="t">폰 알림 켜기</div><div class="s">새 부탁, 내 부탁을 누가 맡았을 때, 새 메시지를 폰 알림창으로 알려 드려요.</div><button class="cta" id="pushOn" style="margin-top:10px;min-height:48px;font-size:16px">알림 허용하기</button>';
+  const b=$('#pushOn');if(b)b.onclick=async()=>{try{await navigator.serviceWorker?.register('sw.js')}catch{}await Notification.requestPermission();drawNoti()};
+  $('#notiList').innerHTML=notes.length?notes.map((n,i)=>`<button class="card noti${n.read?'':' unread'}" data-note="${i}"><div class="t">${esc(n.title)}</div><div class="s">${esc(n.body||'')}</div><div class="s" style="font-size:12px">${new Date(n.at).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}</div></button>`).join('')+'<button class="ghost" id="notiClear">알림 모두 지우기</button>':'<div class="card s" style="text-align:center">아직 받은 알림이 없어요.</div>';
+  const c=$('#notiClear');if(c)c.onclick=()=>{notes=[];saveNotes();drawNoti()};
+}
+function openNote(i){
+  const n=notes[i];if(!n)return;n.read=true;saveNotes();
+  if(n.kind==='msg'&&n.errand){openChat(n.errand);return}
+  if(n.kind==='new'){go('find');return}
+  go('list');
+}
+// 실시간 연결
+let liveCh=null;
+function startLive(){
+  if(!sb)return;if(liveCh){sb.removeChannel(liveCh);liveCh=null}
+  liveCh=sb.channel('live-'+(st.user?.id||'guest'))
+    .on('postgres_changes',{event:'INSERT',schema:'public',table:'errands'},p=>{
+      const e=p.new;if(!e||e.status!=='open')return;
+      if(st.user&&e.user_id===st.user.id)return;
+      const k=km(st.me,{lat:e.lat??HOME.lat,lng:e.lng??HOME.lng});
+      if(k<=NEAR_KM)notify('new','근처에 새 부탁이 올라왔어요',`[${e.mode||''}] ${e.title} · ${kmTxt(k)} · ${won(e.fee||0)}`,e.id);
+      loadErrands();
+    });
+  if(st.user){
+    const me=st.user.id;
+    liveCh.on('postgres_changes',{event:'UPDATE',schema:'public',table:'errands',filter:'user_id=eq.'+me},p=>{
+      const e=p.new;if(e.status==='matched'&&e.helper_id)notify('match',`${e.helper_nickname||'이웃'} 님이 내 부탁을 맡았어요`,e.title,e.id);
+      if(e.status==='done')notify('done','부탁이 완료됐어요',e.title,e.id);
+      loadMine();
+    }).on('postgres_changes',{event:'INSERT',schema:'public',table:'messages'},p=>{
+      const m=p.new;if(!m||m.sender_id===me)return;
+      if(chatErrand&&chatErrand.id===m.errand_id&&$('#s-chat').classList.contains('on'))return;
+      notify('msg',`${m.sender_nickname||'이웃'} 님의 새 메시지`,m.body.slice(0,60),m.errand_id);
+    });
+  }
+  liveCh.subscribe();
+}
+drawBadge();
+if('serviceWorker' in navigator&&'Notification' in window&&Notification.permission==='granted')navigator.serviceWorker.register('sw.js').catch(()=>{});
 if(sb){
   sb.auth.onAuthStateChange((_ev,session)=>setTimeout(()=>onUser(session?.user),0));
   loadErrands();
