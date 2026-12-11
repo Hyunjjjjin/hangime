@@ -19,7 +19,7 @@ button{cursor:pointer}
 .back{background:none;border:0;color:var(--ink);width:44px;height:44px;margin:-10px 0 -10px -12px;font-size:22px}
 .logo{display:flex;align-items:baseline;gap:8px;flex:1;font-weight:900;font-size:24px;color:var(--or);letter-spacing:-.5px}
 .logo small{font-size:11px;font-weight:800;color:var(--sub);letter-spacing:.5px}
-.bell{background:var(--or-soft);border:0;border-radius:12px;color:var(--or);font-weight:700;width:40px;height:40px;font-size:14px}
+.bell{position:relative;background:var(--or-soft);border:0;border-radius:12px;color:var(--or);font-weight:700;width:40px;height:40px;font-size:14px}
 main{flex:1;padding:0 0 96px}
 .scr{display:none;animation:in .25s ease}.scr.on{display:block}
 @keyframes in{from{opacity:0;transform:translateY(8px)}}
@@ -144,3 +144,7 @@ input[type=range]{width:100%;accent-color:var(--or);height:44px}
 .chatbar .cta{width:auto;min-height:48px;padding:0 16px;font-size:16px;flex:none}
 #s-chat:not(.on)~.chatbar{display:none}
 @media(min-width:520px){.chatbar{position:sticky;bottom:64px;transform:none;left:0}}
+/* 알림 */
+.badge{position:absolute;top:-6px;right:-6px;min-width:20px;height:20px;padding:0 5px;border-radius:99px;background:#e03131;color:#fff;font-size:12px;font-weight:800;line-height:20px;text-align:center}
+.noti{display:block;width:100%;text-align:left}
+.noti.unread{border-color:var(--or);background:var(--or-soft)}

@@ -45,7 +45,7 @@ const IDEAS=[
 const WHEN=['1시간 안에','오늘 저녁까지','내일까지'];
 const STEPS=[['요청 접수','수행자가 부탁을 확인했어요'],['물건 사는 중','양동시장 입구에 도착했어요'],['전달하러 가는 중','가는 길에 들르는 중이에요'],['전달 완료','문 앞에 두고 사진을 보냈어요']];
 const TAGS=['친절해요','빨라요','꼼꼼해요','또 부탁할래요'];
-const TITLES={future:'한김에의 내일',req:'심부름 부탁하기',match:'같은 길 가는 이웃',pay:'결제 확인',track:'진행 상황',review:'후기 남기기',list:'내역',me:'내 정보',find:'부탁 찾기',chat:'대화하기'};
+const TITLES={future:'한김에의 내일',req:'심부름 부탁하기',match:'같은 길 가는 이웃',pay:'결제 확인',track:'진행 상황',review:'후기 남기기',list:'내역',me:'내 정보',find:'부탁 찾기',chat:'대화하기',noti:'알림'};
 
 // ── 지금 고른 것들을 기억하는 곳 ──────────────
 const st={me:{...HOME},located:false,user:null,remote:[],mine:[],helping:[],fMode:-1,fDist:0,authTab:'up',recv:0,joined:new Set(),mode:0,when:0,fee:3000,pick:-1,step:0,stars:0,tags:new Set(),hist:[]};
@@ -63,7 +63,7 @@ function go(id){
   document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t.dataset.go===id||(t.dataset.go==='home'&&!root&&id!=='req')));
   window.scrollTo(0,0);
   if(id==='home'&&map)setTimeout(()=>map.invalidateSize(),50);
-  if(id==='match')drawMatch();if(id==='pay')drawPay();if(id==='track')drawTrack();if(id==='review')drawReview();if(id==='list')drawHist();if(id==='find'){drawFind();if(typeof sb!=='undefined'&&sb)loadErrands()}
+  if(id==='match')drawMatch();if(id==='pay')drawPay();if(id==='track')drawTrack();if(id==='review')drawReview();if(id==='list')drawHist();if(id==='noti'&&typeof drawNoti==='function')drawNoti();if(id==='find'){drawFind();if(typeof sb!=='undefined'&&sb)loadErrands()}
 }
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('on'),1800)}
 
@@ -172,6 +172,7 @@ function drawHist(){
 document.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if(d.chat){openChat(+d.chat);return}
+  if(d.note!==undefined){openNote(+d.note);return}
   if(d.cancel){cancelErrand(+d.cancel);return}
   if(d.accept){acceptErrand(+d.accept);return}
   if(d.giveup){errandAct('give_up_errand',+d.giveup,'이 부탁을 내려놓을까요? 다시 모집 중이 돼요','부탁을 내려놓았어요');return}
@@ -192,7 +193,7 @@ document.addEventListener('click',e=>{
   if(d.t){st.tags.has(d.t)?st.tags.delete(d.t):st.tags.add(d.t);drawReview();return}
 });
 $('#back').onclick=()=>{hist.pop();const p=hist.pop()||'home';go(p)};
-$('#bell').onclick=()=>toast('새 알림: 퇴근길에 부탁 1건이 있어요');
+$('#bell').onclick=()=>go('noti');
 $('#fee').oninput=e=>{st.fee=+e.target.value;$('#feeV').textContent=won(st.fee)};
 $('#reqGo').onclick=async()=>{
   if(!$('#from').value.trim()||!$('#to').value.trim()){toast('어디서 어디로 갈지 적어 주세요');return}
@@ -364,9 +365,69 @@ function authMsg(m){
   return m;
 }
 function onUser(user){
-  st.user=user||null;drawAcct();loadMine();
+  const changed=(st.user?.id||null)!==(user?.id||null);
+  st.user=user||null;drawAcct();loadMine();if(changed||!liveCh)startLive();
   $('#reqNote').textContent=!sb?'연습 모드예요. 부탁이 저장되지 않아요.':st.user?'올린 부탁은 저장되고, 이웃 모두에게 보여요.':'부탁을 올리려면 내 정보 탭에서 로그인해 주세요.';
 }
+// ── 알림 ──────────────────────────────────────
+// 앱이 열려 있는 동안 실시간으로 받아요. 받은 알림은 이 폰에만 저장돼요.
+const NEAR_KM=5;
+const NKEY='hangime_notes';
+let notes=[];try{notes=JSON.parse(localStorage.getItem(NKEY)||'[]')}catch{notes=[]}
+function saveNotes(){notes=notes.slice(0,50);try{localStorage.setItem(NKEY,JSON.stringify(notes))}catch{}drawBadge()}
+function drawBadge(){const n=notes.filter(x=>!x.read).length;$('#badge').hidden=!n;$('#badge').textContent=n>9?'9+':n}
+function notify(kind,title,body,errand){
+  notes.unshift({id:Date.now()+Math.random(),kind,title,body,errand,at:new Date().toISOString(),read:false});saveNotes();
+  toast(title);
+  if(document.hidden&&'Notification' in window&&Notification.permission==='granted'&&navigator.serviceWorker){
+    navigator.serviceWorker.ready.then(r=>r.showNotification('한김에 · '+title,{body,tag:kind+(errand||''),icon:undefined})).catch(()=>{});
+  }
+  if($('#s-noti').classList.contains('on'))drawNoti();
+}
+function drawNoti(){
+  const perm='Notification' in window?Notification.permission:'unsupported';
+  $('#pushCard').innerHTML=perm==='granted'?'<div class="t">🔔 폰 알림이 켜져 있어요</div><div class="s">앱을 열어 둔 동안(다른 앱을 보고 있어도) 폰 알림창에 알려 드려요. 앱을 완전히 닫으면 알림이 오지 않아요.</div>'
+    :perm==='unsupported'?'<div class="t">이 브라우저는 폰 알림을 지원하지 않아요</div><div class="s">앱 안의 빨간 숫자로 알려 드릴게요. 아이폰은 사파리에서 공유 → 홈 화면에 추가 후 열면 켤 수 있어요.</div>'
+    :perm==='denied'?'<div class="t">폰 알림이 막혀 있어요</div><div class="s">브라우저 주소창 옆 자물쇠 → 알림 → 허용으로 바꿔 주세요.</div>'
+    :'<div class="t">폰 알림 켜기</div><div class="s">새 부탁, 내 부탁을 누가 맡았을 때, 새 메시지를 폰 알림창으로 알려 드려요.</div><button class="cta" id="pushOn" style="margin-top:10px;min-height:48px;font-size:16px">알림 허용하기</button>';
+  const b=$('#pushOn');if(b)b.onclick=async()=>{try{await navigator.serviceWorker?.register('sw.js')}catch{}await Notification.requestPermission();drawNoti()};
+  $('#notiList').innerHTML=notes.length?notes.map((n,i)=>`<button class="card noti${n.read?'':' unread'}" data-note="${i}"><div class="t">${esc(n.title)}</div><div class="s">${esc(n.body||'')}</div><div class="s" style="font-size:12px">${new Date(n.at).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}</div></button>`).join('')+'<button class="ghost" id="notiClear">알림 모두 지우기</button>':'<div class="card s" style="text-align:center">아직 받은 알림이 없어요.</div>';
+  const c=$('#notiClear');if(c)c.onclick=()=>{notes=[];saveNotes();drawNoti()};
+}
+function openNote(i){
+  const n=notes[i];if(!n)return;n.read=true;saveNotes();
+  if(n.kind==='msg'&&n.errand){openChat(n.errand);return}
+  if(n.kind==='new'){go('find');return}
+  go('list');
+}
+// 실시간 연결
+let liveCh=null;
+function startLive(){
+  if(!sb)return;if(liveCh){sb.removeChannel(liveCh);liveCh=null}
+  liveCh=sb.channel('live-'+(st.user?.id||'guest'))
+    .on('postgres_changes',{event:'INSERT',schema:'public',table:'errands'},p=>{
+      const e=p.new;if(!e||e.status!=='open')return;
+      if(st.user&&e.user_id===st.user.id)return;
+      const k=km(st.me,{lat:e.lat??HOME.lat,lng:e.lng??HOME.lng});
+      if(k<=NEAR_KM)notify('new','근처에 새 부탁이 올라왔어요',`[${e.mode||''}] ${e.title} · ${kmTxt(k)} · ${won(e.fee||0)}`,e.id);
+      loadErrands();
+    });
+  if(st.user){
+    const me=st.user.id;
+    liveCh.on('postgres_changes',{event:'UPDATE',schema:'public',table:'errands',filter:'user_id=eq.'+me},p=>{
+      const e=p.new;if(e.status==='matched'&&e.helper_id)notify('match',`${e.helper_nickname||'이웃'} 님이 내 부탁을 맡았어요`,e.title,e.id);
+      if(e.status==='done')notify('done','부탁이 완료됐어요',e.title,e.id);
+      loadMine();
+    }).on('postgres_changes',{event:'INSERT',schema:'public',table:'messages'},p=>{
+      const m=p.new;if(!m||m.sender_id===me)return;
+      if(chatErrand&&chatErrand.id===m.errand_id&&$('#s-chat').classList.contains('on'))return;
+      notify('msg',`${m.sender_nickname||'이웃'} 님의 새 메시지`,m.body.slice(0,60),m.errand_id);
+    });
+  }
+  liveCh.subscribe();
+}
+drawBadge();
+if('serviceWorker' in navigator&&'Notification' in window&&Notification.permission==='granted')navigator.serviceWorker.register('sw.js').catch(()=>{});
 if(sb){
   sb.auth.onAuthStateChange((_ev,session)=>setTimeout(()=>onUser(session?.user),0));
   loadErrands();

@@ -18,7 +18,7 @@
   <div class="logo" id="logo">한김에<small>ON MY WAY</small></div>
   <button class="back" id="back" hidden aria-label="뒤로">‹</button>
   <h1 id="ttl" hidden></h1>
-  <button class="bell" id="bell" aria-label="알림">알림</button>
+  <button class="bell" id="bell" aria-label="알림">알림<span class="badge" id="badge" hidden>0</span></button>
 </header>
 <main>
 
@@ -141,6 +141,15 @@
 </section>
 
 <!-- 내역 -->
+<!-- 알림 -->
+<section class="scr" id="s-noti">
+  <div class="pad">
+    <div class="card" id="pushCard"></div>
+    <h3>받은 알림</h3>
+    <div id="notiList"></div>
+  </div>
+</section>
+
 <!-- 채팅 -->
 <section class="scr" id="s-chat">
   <div class="pad" style="padding-bottom:0">
