@@ -75,16 +75,18 @@ function km(a,b){const R=6371,r=Math.PI/180,dLa=(b.lat-a.lat)*r,dLo=(b.lng-a.lng
 const kmTxt=d=>d<0.05?'바로 근처':d<1?Math.round(d*1000/10)*10+'m':d.toFixed(1)+'km';
 // 내 위치에서 가까운 순으로 3개 보여 줘요
 // 저장 공간에서 가져온 진짜 부탁을 화면용 모양으로 바꿔요 (글자는 안전하게 바꿔서 넣어요)
-const fromDb=e=>({real:true,n:esc(e.title),r:esc(`${e.from_place||''} → ${e.to_place||''}`)+(e.nickname?` · ${esc(e.nickname)} 님`:''),f:e.fee||0,d:esc(e.due||''),lat:e.lat??HOME.lat,lng:e.lng??HOME.lng});
+const fromDb=e=>({real:true,n:(e.mode?`[${esc(e.mode)}] `:'')+esc(e.title),r:esc(`${e.from_place||''} → ${e.to_place||''}`)+(e.nickname?` · ${esc(e.nickname)} 님`:''),f:e.fee||0,d:esc(e.due||''),lat:e.lat??HOME.lat,lng:e.lng??HOME.lng});
 // 진짜 부탁은 모두, 예시 부탁은 가까운 3개까지 가까운 순으로 보여 줘요
 function nearList(){
   const real=st.remote.map(fromDb).map(x=>({...x,k:km(st.me,x)}));
-  const sample=NEAR.map(x=>({...x,k:km(st.me,x)})).sort((a,b)=>a.k-b.k).slice(0,3);
-  return [...real,...sample].sort((a,b)=>a.k-b.k).slice(0,Math.max(3,real.length));
+  // 진짜 부탁은 거리와 상관없이 전부 보여 줘요 (가까운 순). 예시는 3개가 안 될 때만 채워요.
+  real.sort((a,b)=>a.k-b.k);
+  const sample=NEAR.map(x=>({...x,k:km(st.me,x)})).sort((a,b)=>a.k-b.k).slice(0,Math.max(0,3-real.length));
+  return [...real,...sample];
 }
 function drawNearby(){
   const list=nearList();
-  $('#nearby').innerHTML=list.map(x=>`<div class="card"><div class="row"><div class="grow"><div class="t">${x.real?'<span class="new">새 부탁</span>':''}${x.n}</div><div class="s">${x.r}${x.d?' · '+(x.real?x.d:'내 길에서 '+x.d):''}</div></div><div style="text-align:right"><div class="money" style="color:var(--or)">${won(x.f)}</div><span class="dist">${kmTxt(x.k)}</span></div></div></div>`).join('');
+  $('#nearby').innerHTML=list.map(x=>`<div class="card"><div class="row"><div class="grow"><div class="t">${x.real?'<span class="new">새 부탁</span>':'<span class="pill n" style="font-size:11px;padding:1px 6px;margin-right:4px">예시</span>'}${x.n}</div><div class="s">${x.r}${x.d?' · '+(x.real?x.d:'내 길에서 '+x.d):''}</div></div><div style="text-align:right"><div class="money" style="color:var(--or)">${won(x.f)}</div><span class="dist">${kmTxt(x.k)}</span></div></div></div>`).join('');
   $('#nearCnt').textContent=list.length+'건';
   drawPins();
 }
