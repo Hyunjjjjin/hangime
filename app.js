@@ -48,7 +48,7 @@ const TAGS=['친절해요','빨라요','꼼꼼해요','또 부탁할래요'];
 const TITLES={future:'한김에의 내일',req:'심부름 부탁하기',match:'같은 길 가는 이웃',pay:'결제 확인',track:'진행 상황',review:'후기 남기기',list:'내역',me:'내 정보',find:'부탁 찾기',chat:'대화하기',noti:'알림'};
 
 // ── 지금 고른 것들을 기억하는 곳 ──────────────
-const st={pickFrom:null,pickTo:null,pickMode:'from',photo:null,me:{...HOME},located:false,user:null,remote:[],mine:[],helping:[],fMode:-1,fDist:0,authTab:'up',recv:0,joined:new Set(),mode:0,when:0,fee:3000,pick:-1,step:0,stars:0,tags:new Set(),hist:[]};
+const st={reviewFor:null,reviewed:new Set(),ratings:{},pickFrom:null,pickTo:null,pickMode:'from',photo:null,me:{...HOME},located:false,user:null,remote:[],mine:[],helping:[],fMode:-1,fDist:0,authTab:'up',recv:0,joined:new Set(),mode:0,when:0,fee:3000,pick:-1,step:0,stars:0,tags:new Set(),hist:[]};
 const hist=[];
 const esc=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
@@ -194,7 +194,8 @@ function drawTrack(){
   $('#next').textContent=st.step>=STEPS.length-1?'받았어요! 후기 남기기':'다음 단계 보기';
 }
 function drawReview(){
-  const p=PERF[st.pick]||PERF[0];$('#rvAv').textContent=p.n[0];$('#rvAv').style.background=p.c;$('#rvName').textContent=p.n+' 님';
+  if(st.reviewFor){const nm=otherName(st.reviewFor);$('#rvAv').textContent=nm[0];$('#rvAv').style.background='var(--or)';$('#rvName').textContent=nm+' 님';}
+  else{const p=PERF[st.pick]||PERF[0];$('#rvAv').textContent=p.n[0];$('#rvAv').style.background=p.c;$('#rvName').textContent=p.n+' 님';}
   $('#stars').innerHTML=[1,2,3,4,5].map(n=>`<button class="star${n<=st.stars?' on':''}" data-s="${n}" aria-label="별 ${n}개">★</button>`).join('');
   $('#tags').innerHTML=TAGS.map(t=>`<button class="chip${st.tags.has(t)?' sel':''}" data-t="${t}">${t}</button>`).join('');
 }
@@ -211,6 +212,7 @@ function drawHist(){
 document.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if(d.chat){openChat(+d.chat);return}
+  if(d.rv){const e=[...st.mine,...st.helping].find(x=>x.id===+d.rv);if(e){st.reviewFor=e;st.stars=0;st.tags.clear();go('review')}return}
   if(d.pick){st.pickMode=d.pick;document.querySelectorAll('[data-pick]').forEach(x=>x.classList.toggle('sel',x===b));$('#pickNote').textContent=`지도를 누르면 ${d.pick==='from'?'받는 곳':'전달할 곳'}이 그 자리로 바뀌어요.`;return}
   if(d.note!==undefined){openNote(+d.note);return}
   if(d.cancel){cancelErrand(+d.cancel);return}
@@ -253,7 +255,11 @@ $('#reqGo').onclick=async()=>{
 $('#pick').onclick=()=>go('pay');
 $('#payGo').onclick=()=>{STEPS[3][1]=st.recv?'냉장고 거점에 넣었어요. QR로 열어 찾아가세요':'문 앞에 두고 사진을 보냈어요';toast('결제 완료 (연습용)');st.step=0;go('track')};
 $('#next').onclick=()=>{if(st.step>=STEPS.length-1){go('review');return}st.step++;drawTrack()};
-$('#rvGo').onclick=()=>{if(!st.stars){toast('별점을 눌러 주세요');return}
+$('#rvGo').onclick=async()=>{if(!st.stars){toast('별점을 눌러 주세요');return}
+  if(st.reviewFor){const e=st.reviewFor;
+    const {error}=await sb.from('reviews').insert({errand_id:e.id,reviewee_id:e.user_id===st.user.id?e.helper_id:e.user_id,stars:st.stars,tags:[...st.tags],body:$('#rvText').value.trim().slice(0,300)||null});
+    if(error){toast(/relation|schema cache/i.test(error.message)?'관리자: 06_reviews.sql 을 먼저 실행해 주세요':/duplicate|unique/i.test(error.message)?'이미 후기를 남겼어요':'후기를 남기지 못했어요: '+error.message);return}
+    st.reviewFor=null;$('#rvText').value='';toast('고마운 마음이 전달됐어요');loadMine();go('list');return}
   st.hist.unshift({w:esc($('#what').value.trim()||'사과 1봉지 사다 주기'),p:(PERF[st.pick]||PERF[0]).n,s:st.stars,t:cost().tot});
   $('#rvText').value='';toast('고마운 마음이 전달됐어요');go('list')};
 $('#usePt').onclick=()=>toast('제휴 가게에서 쓰면 5% 더 얹어 드려요 (예시)');
@@ -272,6 +278,7 @@ async function loadErrands(){
   const {data,error}=await sb.from('errands').select('*').eq('status','open').order('created_at',{ascending:false}).limit(50);
   if(error){console.warn('부탁 불러오기 실패',error.message);return}
   st.remote=data||[];drawNearby();drawFind();
+  loadRatings(st.remote.map(e=>e.user_id)).then(drawFind);
 }
 // 내가 올린 부탁 (내역 화면)
 async function loadMine(){
@@ -279,7 +286,11 @@ async function loadMine(){
   const [a,b]=await Promise.all([
     sb.from('errands').select('*').eq('user_id',st.user.id).order('created_at',{ascending:false}).limit(50),
     sb.from('errands').select('*').eq('helper_id',st.user.id).order('created_at',{ascending:false}).limit(50)]);
-  st.mine=a.data||[];st.helping=b.data||[];drawMine();
+  st.mine=a.data||[];st.helping=b.data||[];
+  const r=await sb.from('reviews').select('errand_id').eq('reviewer_id',st.user.id).limit(200);
+  st.reviewed=new Set((r.data||[]).map(x=>x.errand_id));
+  await loadRatings([st.user.id,...st.mine.map(e=>e.helper_id),...st.helping.map(e=>e.user_id)]);
+  drawMine();drawAcct();
 }
 const STATUS={open:'모집 중',matched:'맡은 이웃 있음',done:'완료',canceled:'내림'};
 function drawMine(){
@@ -287,13 +298,13 @@ function drawMine(){
   const box=$('#myErr');if(!box)return;
   if(!sb){box.innerHTML='<div class="card s">저장 공간에 연결되지 않았어요.</div>';return}
   if(!st.user){box.innerHTML='<div class="card s" style="text-align:center">로그인하면 내가 올린 부탁이 여기에 모여요.<button class="ghost" data-go="me">로그인하러 가기</button></div>';return}
-  box.innerHTML=st.mine.length?st.mine.map(e=>`<div class="card"><div class="row"><div class="grow"><div class="t">${esc(e.title)}</div><div class="s">${esc(e.from_place||'')} → ${esc(e.to_place||'')} · ${new Date(e.created_at).toLocaleDateString('ko-KR')}</div></div><div style="text-align:right"><div class="money">${won(e.fee||0)}</div><span class="pill${e.status==='open'?'':' n'}">${STATUS[e.status]||e.status}</span></div></div>${e.status==='matched'?`<div class="safe" style="margin:10px 0 0"><b>연결</b><span>${esc(e.helper_nickname||'이웃')} 님이 맡았어요.</span></div><div class="row" style="margin-top:8px;gap:8px"><button class="chip small-btn" data-chat="${e.id}">💬 대화하기</button><button class="chip small-btn" data-finish="${e.id}">받았어요 (완료)</button></div>`:''}${e.status==='done'&&e.helper_id?`<button class="chip small-btn" data-chat="${e.id}" style="margin-top:8px">💬 대화 보기</button>`:''}${e.status==='open'?`<button class="chip small-btn" data-cancel="${e.id}" style="margin-top:8px">부탁 내리기</button>`:''}</div>`).join(''):'<div class="card s" style="text-align:center"><div style="width:96px;height:96px;margin:6px auto"><svg class="dl"><use href="#dlm"/></svg></div>들르미가 기다리고 있어요.<br>첫 부탁을 올려 보세요!</div>';
+  box.innerHTML=st.mine.length?st.mine.map(e=>`<div class="card"><div class="row"><div class="grow"><div class="t">${esc(e.title)}</div><div class="s">${esc(e.from_place||'')} → ${esc(e.to_place||'')} · ${new Date(e.created_at).toLocaleDateString('ko-KR')}</div></div><div style="text-align:right"><div class="money">${won(e.fee||0)}</div><span class="pill${e.status==='open'?'':' n'}">${STATUS[e.status]||e.status}</span></div></div>${e.status==='matched'?`<div class="safe" style="margin:10px 0 0"><b>연결</b><span>${esc(e.helper_nickname||'이웃')} 님${rateTxt(e.helper_id)}이 맡았어요.</span></div><div class="row" style="margin-top:8px;gap:8px"><button class="chip small-btn" data-chat="${e.id}">💬 대화하기</button><button class="chip small-btn" data-finish="${e.id}">받았어요 (완료)</button></div>`:''}${e.status==='done'&&e.helper_id?`<div class="row" style="margin-top:8px;gap:8px"><button class="chip small-btn" data-chat="${e.id}">💬 대화 보기</button>${reviewBtn(e)}</div>`:''}${e.status==='open'?`<button class="chip small-btn" data-cancel="${e.id}" style="margin-top:8px">부탁 내리기</button>`:''}</div>`).join(''):'<div class="card s" style="text-align:center"><div style="width:96px;height:96px;margin:6px auto"><svg class="dl"><use href="#dlm"/></svg></div>들르미가 기다리고 있어요.<br>첫 부탁을 올려 보세요!</div>';
 }
 // 내가 맡은 부탁
 function drawHelping(){
   const box=$('#myHelp');if(!box)return;
   if(!sb||!st.user){box.innerHTML='<div class="card s" style="text-align:center">로그인하면 내가 맡은 부탁이 여기에 모여요.</div>';return}
-  box.innerHTML=st.helping.length?st.helping.map(e=>`<div class="card"><div class="row"><div class="grow"><div class="t">${e.mode?`[${esc(e.mode)}] `:''}${esc(e.title)}</div><div class="s">${esc(e.from_place||'')} → ${esc(e.to_place||'')} · ${esc(e.due||'')} · ${esc(e.nickname||'이웃')} 님 부탁</div></div><div style="text-align:right"><div class="money" style="color:var(--or)">${won(e.fee||0)}</div><span class="pill${e.status==='matched'?'':' n'}">${e.status==='matched'?'진행 중':STATUS[e.status]||e.status}</span></div></div>${e.status==='matched'?`<div class="row" style="margin-top:8px;gap:8px;flex-wrap:wrap"><button class="chip small-btn" data-chat="${e.id}">💬 대화하기</button><button class="chip small-btn" data-finish="${e.id}">전달 완료</button><button class="chip small-btn" data-giveup="${e.id}">못 하게 됐어요</button></div>`:''}${e.status==='done'?`<button class="chip small-btn" data-chat="${e.id}" style="margin-top:8px">💬 대화 보기</button>`:''}</div>`).join(''):'<div class="card s" style="text-align:center">아직 맡은 부탁이 없어요.<button class="ghost" data-go="find">부탁 찾으러 가기</button></div>';
+  box.innerHTML=st.helping.length?st.helping.map(e=>`<div class="card"><div class="row"><div class="grow"><div class="t">${e.mode?`[${esc(e.mode)}] `:''}${esc(e.title)}</div><div class="s">${esc(e.from_place||'')} → ${esc(e.to_place||'')} · ${esc(e.due||'')} · ${esc(e.nickname||'이웃')} 님 부탁</div></div><div style="text-align:right"><div class="money" style="color:var(--or)">${won(e.fee||0)}</div><span class="pill${e.status==='matched'?'':' n'}">${e.status==='matched'?'진행 중':STATUS[e.status]||e.status}</span></div></div>${e.status==='matched'?`<div class="row" style="margin-top:8px;gap:8px;flex-wrap:wrap"><button class="chip small-btn" data-chat="${e.id}">💬 대화하기</button><button class="chip small-btn" data-finish="${e.id}">전달 완료</button><button class="chip small-btn" data-giveup="${e.id}">못 하게 됐어요</button></div>`:''}${e.status==='done'?`<div class="row" style="margin-top:8px;gap:8px"><button class="chip small-btn" data-chat="${e.id}">💬 대화 보기</button>${reviewBtn(e)}</div>`:''}</div>`).join(''):'<div class="card s" style="text-align:center">아직 맡은 부탁이 없어요.<button class="ghost" data-go="find">부탁 찾으러 가기</button></div>';
 }
 
 // ── 부탁 찾기 (수행자) ─────────────────────────
@@ -309,7 +320,7 @@ function drawFind(){
     .filter(x=>!st.fDist||x.k<=st.fDist)
     .sort((a,b)=>a.k-b.k);
   $('#fCnt').textContent=list.length;
-  box.innerHTML=list.length?list.map(({e,k})=>{const mine=st.user&&e.user_id===st.user.id;return `<div class="card"><div class="row"><div class="grow"><div class="t">${e.mode?`[${esc(e.mode)}] `:''}${esc(e.title)}</div><div class="s">${esc(e.from_place||'')} → ${esc(e.to_place||'')}</div><div class="s">${esc(e.due||'')} · ${esc(e.nickname||'이웃')} 님${e.to_lat!=null?` · 전달까지 ${kmTxt(km({lat:e.lat,lng:e.lng},{lat:e.to_lat,lng:e.to_lng}))}`:''}</div></div><div style="text-align:right"><div class="money" style="color:var(--or)">${won(e.fee||0)}</div><span class="dist">${kmTxt(k)}</span></div></div>${photoOk(e.photo_url)?`<img class="ph" src="${esc(e.photo_url)}" alt="부탁 사진" loading="lazy">`:''}${mine?'<div class="s" style="margin-top:8px">내가 올린 부탁이에요</div>':`<button class="cta" data-accept="${e.id}" style="margin-top:10px;min-height:48px;padding:10px;font-size:16px">제가 할게요</button>`}</div>`}).join(''):'<div class="card s" style="text-align:center"><div style="width:96px;height:96px;margin:6px auto"><svg class="dl"><use href="#dlm"/></svg></div>조건에 맞는 부탁이 아직 없어요.<br>종류나 거리를 바꿔 보세요.</div>';
+  box.innerHTML=list.length?list.map(({e,k})=>{const mine=st.user&&e.user_id===st.user.id;return `<div class="card"><div class="row"><div class="grow"><div class="t">${e.mode?`[${esc(e.mode)}] `:''}${esc(e.title)}</div><div class="s">${esc(e.from_place||'')} → ${esc(e.to_place||'')}</div><div class="s">${esc(e.due||'')} · ${esc(e.nickname||'이웃')} 님${rateTxt(e.user_id)}${e.to_lat!=null?` · 전달까지 ${kmTxt(km({lat:e.lat,lng:e.lng},{lat:e.to_lat,lng:e.to_lng}))}`:''}</div></div><div style="text-align:right"><div class="money" style="color:var(--or)">${won(e.fee||0)}</div><span class="dist">${kmTxt(k)}</span></div></div>${photoOk(e.photo_url)?`<img class="ph" src="${esc(e.photo_url)}" alt="부탁 사진" loading="lazy">`:''}${mine?'<div class="s" style="margin-top:8px">내가 올린 부탁이에요</div>':`<button class="cta" data-accept="${e.id}" style="margin-top:10px;min-height:48px;padding:10px;font-size:16px">제가 할게요</button>`}</div>`}).join(''):'<div class="card s" style="text-align:center"><div style="width:96px;height:96px;margin:6px auto"><svg class="dl"><use href="#dlm"/></svg></div>조건에 맞는 부탁이 아직 없어요.<br>종류나 거리를 바꿔 보세요.</div>';
 }
 async function acceptErrand(id){
   if(!st.user){toast('부탁을 맡으려면 먼저 로그인해 주세요');go('me');return}
@@ -355,6 +366,15 @@ $('#chatForm').onsubmit=async ev=>{
   if(error){toast('보내지 못했어요: '+error.message);$('#chatIn').value=t;return}
   if(data&&!chatMsgs.some(m=>m.id===data.id)){chatMsgs.push(data);drawChat()}
 };
+// ── 후기·별점 ─────────────────────────────────
+const otherName=e=>st.user&&e.user_id===st.user.id?(e.helper_nickname||'맡은 이웃'):(e.nickname||'부탁한 이웃');
+const reviewBtn=e=>st.reviewed.has(e.id)?'<span class="s">후기 남김 ✓</span>':`<button class="chip small-btn" data-rv="${e.id}">⭐ 후기 남기기</button>`;
+function rateTxt(uid){const r=st.ratings[uid];return r?` <span class="s">★${r.avg_stars} (${r.review_count})</span>`:''}
+async function loadRatings(ids){
+  if(!sb)return;ids=[...new Set(ids.filter(Boolean))].filter(i=>!(i in st.ratings));if(!ids.length)return;
+  const {data,error}=await sb.from('user_ratings').select('*').in('user_id',ids);
+  if(error)return;ids.forEach(i=>st.ratings[i]=null);(data||[]).forEach(r=>st.ratings[r.user_id]=r);
+}
 async function cancelErrand(id){
   if(!confirm('이 부탁을 내릴까요?'))return;
   const {error}=await sb.from('errands').update({status:'canceled'}).eq('id',id);
@@ -368,7 +388,7 @@ function drawAcct(){
   if(!sb){box.innerHTML='<div class="s">저장 공간에 연결되지 않아 연습 모드로 보여 드려요.</div>';return}
   if(st.user){
     const nick=st.user.user_metadata?.nickname||'이웃';
-    box.innerHTML=`<div class="row"><div class="av" style="background:var(--or)">${esc(nick[0])}</div><div class="grow"><div class="t">${esc(nick)} 님</div><div class="s">${esc(st.user.email||'')}</div></div><button class="chip small-btn" id="logout">로그아웃</button></div>`;
+    box.innerHTML=`<div class="row"><div class="av" style="background:var(--or)">${esc(nick[0])}</div><div class="grow"><div class="t">${esc(nick)} 님${rateTxt(st.user.id)}</div><div class="s">${esc(st.user.email||'')}</div></div><button class="chip small-btn" id="logout">로그아웃</button></div>`;
     $('#logout').onclick=async()=>{await sb.auth.signOut();toast('로그아웃했어요')};
     return;
   }
