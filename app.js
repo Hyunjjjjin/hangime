@@ -45,24 +45,24 @@ const IDEAS=[
 const WHEN=['1시간 안에','오늘 저녁까지','내일까지'];
 const STEPS=[['요청 접수','수행자가 부탁을 확인했어요'],['물건 사는 중','양동시장 입구에 도착했어요'],['전달하러 가는 중','가는 길에 들르는 중이에요'],['전달 완료','문 앞에 두고 사진을 보냈어요']];
 const TAGS=['친절해요','빨라요','꼼꼼해요','또 부탁할래요'];
-const TITLES={future:'한김에의 내일',req:'심부름 부탁하기',match:'같은 길 가는 이웃',pay:'결제 확인',track:'진행 상황',review:'후기 남기기',list:'내역',me:'내 정보'};
+const TITLES={future:'한김에의 내일',req:'심부름 부탁하기',match:'같은 길 가는 이웃',pay:'결제 확인',track:'진행 상황',review:'후기 남기기',list:'내역',me:'내 정보',find:'부탁 찾기'};
 
 // ── 지금 고른 것들을 기억하는 곳 ──────────────
-const st={me:{...HOME},located:false,user:null,remote:[],mine:[],authTab:'up',recv:0,joined:new Set(),mode:0,when:0,fee:3000,pick:-1,step:0,stars:0,tags:new Set(),hist:[]};
+const st={me:{...HOME},located:false,user:null,remote:[],mine:[],helping:[],fMode:-1,fDist:0,authTab:'up',recv:0,joined:new Set(),mode:0,when:0,fee:3000,pick:-1,step:0,stars:0,tags:new Set(),hist:[]};
 const hist=[];
 const esc=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 // ── 화면 바꾸기 ──────────────────────────────
 function go(id){
   document.querySelectorAll('.scr').forEach(s=>s.classList.toggle('on',s.id==='s-'+id));
-  const root=['home','list','me','future'].includes(id);
+  const root=['home','list','me','future','find'].includes(id);
   $('#logo').hidden=id!=='home';$('#ttl').hidden=id==='home';$('#ttl').textContent=TITLES[id]||'';
   $('#back').hidden=root;
   hist.push(id);
   document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t.dataset.go===id||(t.dataset.go==='home'&&!root&&id!=='req')));
   window.scrollTo(0,0);
   if(id==='home'&&map)setTimeout(()=>map.invalidateSize(),50);
-  if(id==='match')drawMatch();if(id==='pay')drawPay();if(id==='track')drawTrack();if(id==='review')drawReview();if(id==='list')drawHist();
+  if(id==='match')drawMatch();if(id==='pay')drawPay();if(id==='track')drawTrack();if(id==='review')drawReview();if(id==='list')drawHist();if(id==='find'){drawFind();if(typeof sb!=='undefined'&&sb)loadErrands()}
 }
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('on'),1800)}
 
@@ -127,7 +127,7 @@ const drawModeChips=()=>$('#reqMode').innerHTML=MODES.map((m,i)=>`<button class=
 const drawWhen=()=>$('#when').innerHTML=WHEN.map((w,i)=>`<button class="chip${i===st.when?' sel':''}" data-w="${i}">${w}</button>`).join('');
 drawModeChips();drawWhen();
 
-const TABS=[['home','홈','M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z'],['req','부탁하기','M12 5v14M5 12h14'],['list','내역','M5 6h14M5 12h14M5 18h9'],['future','미래','M4 20l5-14 4 8 3-5 4 11'],['me','내 정보','M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm-8 9a8 8 0 0 1 16 0']];
+const TABS=[['home','홈','M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z'],['req','부탁하기','M12 5v14M5 12h14'],['list','내역','M5 6h14M5 12h14M5 18h9'],['find','부탁 찾기','M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-5-5'],['me','내 정보','M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm-8 9a8 8 0 0 1 16 0']];
 $('#tabs').innerHTML=TABS.map(t=>`<button class="tab${t[0]==='home'?' on':''}" data-go="${t[0]}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${t[2]}"/></svg>${t[1]}</button>`).join('');
 
 // ── 화면별로 그리기 ───────────────────────────
@@ -171,6 +171,11 @@ function drawHist(){
 document.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if(d.cancel){cancelErrand(+d.cancel);return}
+  if(d.accept){acceptErrand(+d.accept);return}
+  if(d.giveup){errandAct('give_up_errand',+d.giveup,'이 부탁을 내려놓을까요? 다시 모집 중이 돼요','부탁을 내려놓았어요');return}
+  if(d.finish){errandAct('finish_errand',+d.finish,'전달이 끝났나요? 완료로 바꿀게요','완료! 수고하셨어요');return}
+  if(d.fm!==undefined){st.fMode=+d.fm;drawFind();return}
+  if(d.fd!==undefined){st.fDist=+d.fd;drawFind();return}
   if(d.auth){st.authTab=d.auth;drawAcct();return}
   if(d.go){if(d.go==='req'){st.pick=-1;st.step=0;st.stars=0;st.tags.clear()}go(d.go);return}
   if(d.m){st.mode=+d.m;drawModeChips();go('req');return}
@@ -210,7 +215,7 @@ $('#rvGo').onclick=()=>{if(!st.stars){toast('별점을 눌러 주세요');return
   $('#rvText').value='';toast('고마운 마음이 전달됐어요');go('list')};
 $('#usePt').onclick=()=>toast('제휴 가게에서 쓰면 5% 더 얹어 드려요 (예시)');
 $('#kimjang').onclick=()=>toast('김장철이 오면 들르미가 알려 드릴게요');
-$('#beP').onclick=()=>toast('수행자 등록 화면은 다음 단계에서 만들어요');
+$('#beP').onclick=()=>go('find');
 hist.push('home');
 
 // ── 저장 공간(Supabase): 회원가입·로그인·부탁 저장 ──────────
@@ -223,20 +228,58 @@ async function loadErrands(){
   if(!sb)return;
   const {data,error}=await sb.from('errands').select('*').eq('status','open').order('created_at',{ascending:false}).limit(50);
   if(error){console.warn('부탁 불러오기 실패',error.message);return}
-  st.remote=data||[];drawNearby();
+  st.remote=data||[];drawNearby();drawFind();
 }
 // 내가 올린 부탁 (내역 화면)
 async function loadMine(){
   if(!sb||!st.user){st.mine=[];drawMine();return}
-  const {data}=await sb.from('errands').select('*').eq('user_id',st.user.id).order('created_at',{ascending:false}).limit(50);
-  st.mine=data||[];drawMine();
+  const [a,b]=await Promise.all([
+    sb.from('errands').select('*').eq('user_id',st.user.id).order('created_at',{ascending:false}).limit(50),
+    sb.from('errands').select('*').eq('helper_id',st.user.id).order('created_at',{ascending:false}).limit(50)]);
+  st.mine=a.data||[];st.helping=b.data||[];drawMine();
 }
-const STATUS={open:'모집 중',matched:'연결됨',done:'완료',canceled:'내림'};
+const STATUS={open:'모집 중',matched:'맡은 이웃 있음',done:'완료',canceled:'내림'};
 function drawMine(){
+  drawHelping();
   const box=$('#myErr');if(!box)return;
   if(!sb){box.innerHTML='<div class="card s">저장 공간에 연결되지 않았어요.</div>';return}
   if(!st.user){box.innerHTML='<div class="card s" style="text-align:center">로그인하면 내가 올린 부탁이 여기에 모여요.<button class="ghost" data-go="me">로그인하러 가기</button></div>';return}
-  box.innerHTML=st.mine.length?st.mine.map(e=>`<div class="card"><div class="row"><div class="grow"><div class="t">${esc(e.title)}</div><div class="s">${esc(e.from_place||'')} → ${esc(e.to_place||'')} · ${new Date(e.created_at).toLocaleDateString('ko-KR')}</div></div><div style="text-align:right"><div class="money">${won(e.fee||0)}</div><span class="pill${e.status==='open'?'':' n'}">${STATUS[e.status]||e.status}</span></div></div>${e.status==='open'?`<button class="chip small-btn" data-cancel="${e.id}" style="margin-top:8px">부탁 내리기</button>`:''}</div>`).join(''):'<div class="card s" style="text-align:center"><div style="width:96px;height:96px;margin:6px auto"><svg class="dl"><use href="#dlm"/></svg></div>들르미가 기다리고 있어요.<br>첫 부탁을 올려 보세요!</div>';
+  box.innerHTML=st.mine.length?st.mine.map(e=>`<div class="card"><div class="row"><div class="grow"><div class="t">${esc(e.title)}</div><div class="s">${esc(e.from_place||'')} → ${esc(e.to_place||'')} · ${new Date(e.created_at).toLocaleDateString('ko-KR')}</div></div><div style="text-align:right"><div class="money">${won(e.fee||0)}</div><span class="pill${e.status==='open'?'':' n'}">${STATUS[e.status]||e.status}</span></div></div>${e.status==='matched'?`<div class="safe" style="margin:10px 0 0"><b>연결</b><span>${esc(e.helper_nickname||'이웃')} 님이 맡았어요.</span></div><button class="chip small-btn" data-finish="${e.id}" style="margin-top:8px">받았어요 (완료)</button>`:''}${e.status==='open'?`<button class="chip small-btn" data-cancel="${e.id}" style="margin-top:8px">부탁 내리기</button>`:''}</div>`).join(''):'<div class="card s" style="text-align:center"><div style="width:96px;height:96px;margin:6px auto"><svg class="dl"><use href="#dlm"/></svg></div>들르미가 기다리고 있어요.<br>첫 부탁을 올려 보세요!</div>';
+}
+// 내가 맡은 부탁
+function drawHelping(){
+  const box=$('#myHelp');if(!box)return;
+  if(!sb||!st.user){box.innerHTML='<div class="card s" style="text-align:center">로그인하면 내가 맡은 부탁이 여기에 모여요.</div>';return}
+  box.innerHTML=st.helping.length?st.helping.map(e=>`<div class="card"><div class="row"><div class="grow"><div class="t">${e.mode?`[${esc(e.mode)}] `:''}${esc(e.title)}</div><div class="s">${esc(e.from_place||'')} → ${esc(e.to_place||'')} · ${esc(e.due||'')} · ${esc(e.nickname||'이웃')} 님 부탁</div></div><div style="text-align:right"><div class="money" style="color:var(--or)">${won(e.fee||0)}</div><span class="pill${e.status==='matched'?'':' n'}">${e.status==='matched'?'진행 중':STATUS[e.status]||e.status}</span></div></div>${e.status==='matched'?`<div class="row" style="margin-top:8px;gap:8px"><button class="chip small-btn" data-finish="${e.id}">전달 완료</button><button class="chip small-btn" data-giveup="${e.id}">못 하게 됐어요</button></div>`:''}</div>`).join(''):'<div class="card s" style="text-align:center">아직 맡은 부탁이 없어요.<button class="ghost" data-go="find">부탁 찾으러 가기</button></div>';
+}
+
+// ── 부탁 찾기 (수행자) ─────────────────────────
+const DISTS=[[0,'거리 전체'],[3,'3km 안'],[10,'10km 안']];
+function drawFind(){
+  const box=$('#findList');if(!box)return;
+  $('#fMode').innerHTML=[[-1,'전체'],...MODES.map((m,i)=>[i,m[0]])].map(([i,n])=>`<button class="chip${st.fMode===i?' sel':''}" data-fm="${i}">${n}</button>`).join('');
+  $('#fDist').innerHTML=DISTS.map(([d,n])=>`<button class="chip${st.fDist===d?' sel':''}" data-fd="${d}">${n}</button>`).join('');
+  $('#fBase').textContent=st.located?'· 내 위치에서 가까운 순':'· 광주시청에서 가까운 순 (홈에서 내 위치 찾기)';
+  if(!sb){box.innerHTML='<div class="card s">저장 공간에 연결되지 않았어요.</div>';$('#fCnt').textContent=0;return}
+  const list=st.remote.map(e=>({e,k:km(st.me,{lat:e.lat??HOME.lat,lng:e.lng??HOME.lng})}))
+    .filter(x=>st.fMode<0||x.e.mode===MODES[st.fMode][0])
+    .filter(x=>!st.fDist||x.k<=st.fDist)
+    .sort((a,b)=>a.k-b.k);
+  $('#fCnt').textContent=list.length;
+  box.innerHTML=list.length?list.map(({e,k})=>{const mine=st.user&&e.user_id===st.user.id;return `<div class="card"><div class="row"><div class="grow"><div class="t">${e.mode?`[${esc(e.mode)}] `:''}${esc(e.title)}</div><div class="s">${esc(e.from_place||'')} → ${esc(e.to_place||'')}</div><div class="s">${esc(e.due||'')} · ${esc(e.nickname||'이웃')} 님</div></div><div style="text-align:right"><div class="money" style="color:var(--or)">${won(e.fee||0)}</div><span class="dist">${kmTxt(k)}</span></div></div>${mine?'<div class="s" style="margin-top:8px">내가 올린 부탁이에요</div>':`<button class="cta" data-accept="${e.id}" style="margin-top:10px;min-height:48px;padding:10px;font-size:16px">제가 할게요</button>`}</div>`}).join(''):'<div class="card s" style="text-align:center"><div style="width:96px;height:96px;margin:6px auto"><svg class="dl"><use href="#dlm"/></svg></div>조건에 맞는 부탁이 아직 없어요.<br>종류나 거리를 바꿔 보세요.</div>';
+}
+async function acceptErrand(id){
+  if(!st.user){toast('부탁을 맡으려면 먼저 로그인해 주세요');go('me');return}
+  if(!confirm('이 부탁을 맡을까요? 맡으면 다른 이웃에게는 안 보여요'))return;
+  const {error}=await sb.rpc('accept_errand',{p_id:id,p_nickname:(st.user.user_metadata?.nickname||'').slice(0,20)||null});
+  if(error){toast(/function|schema cache/i.test(error.message)?'관리자: 02_accept.sql 을 먼저 실행해 주세요':error.message);loadErrands();return}
+  toast('부탁을 맡았어요! 내역에서 확인하세요');loadErrands();loadMine();
+}
+async function errandAct(fn,id,ask,done){
+  if(!confirm(ask))return;
+  const {error}=await sb.rpc(fn,{p_id:id});
+  if(error){toast(error.message);return}
+  toast(done);loadErrands();loadMine();
 }
 async function cancelErrand(id){
   if(!confirm('이 부탁을 내릴까요?'))return;
