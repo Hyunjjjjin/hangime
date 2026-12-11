@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#16A34A">
+<meta name="description" content="오는 김에, 가는 김에, 사는 김에. 부담 없는 호의를 사고파는 동네 생활 앱, 한김에">
+<title>한김에 · ON MY WAY</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.min.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+<header class="bar" id="bar">
+  <!-- 들르미 캐릭터 그림 (여러 화면에서 다시 씀) -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="dlm" viewBox="0 0 100 100"><ellipse cx="50" cy="92" rx="26" ry="5" fill="#0002"/><path d="M38 80 l-4 10 M62 80 l4 10" stroke="#1E2F5E" stroke-width="5" stroke-linecap="round"/><path d="M50 12c-22 0-34 18-34 38s14 32 34 32 34-12 34-32S72 12 50 12z" fill="#16A34A"/><path d="M50 12c-14 0-24 7-29 18 9-6 20-8 29-8s20 2 29 8C74 19 64 12 50 12z" fill="#B5E655"/><circle cx="40" cy="48" r="6" fill="#fff"/><circle cx="60" cy="48" r="6" fill="#fff"/><circle cx="41" cy="49" r="3" fill="#1E2F5E"/><circle cx="61" cy="49" r="3" fill="#1E2F5E"/><path d="M43 62q7 6 14 0" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/><rect x="72" y="56" width="18" height="16" rx="3" fill="#fff" stroke="#1E2F5E" stroke-width="3"/><path d="M76 56v-4a5 5 0 0 1 10 0v4" stroke="#1E2F5E" stroke-width="3" fill="none"/></symbol></svg>
+  <div class="logo" id="logo">한김에<small>ON MY WAY</small></div>
+  <button class="back" id="back" hidden aria-label="뒤로">‹</button>
+  <h1 id="ttl" hidden></h1>
+  <button class="bell" id="bell" aria-label="알림">알림</button>
+</header>
+<main>
+
+<!-- 1. 홈 -->
+<section class="scr on" id="s-home">
+  <div class="hero">
+    <span class="eng">ON MY WAY</span>
+    <h2>오는 김에, 가는 김에,<br><b>사는 김에</b></h2>
+    <p>부담 없는 호의를 사고파는 앱, 한김에</p>
+    <div class="route" aria-label="출발, 경유 심부름, 도착 노선 그림">
+      <svg viewBox="0 0 360 120">
+        <path d="M30 70 H130 Q150 70 160 55 L175 35 Q185 22 205 22 H330" stroke="#cfeab3" stroke-width="10" fill="none" stroke-linecap="round"/>
+        <path d="M30 70 H130 Q150 70 160 55 L175 35 Q185 22 205 22 H330" stroke="#16A34A" stroke-width="10" fill="none" stroke-linecap="round" stroke-dasharray="420" stroke-dashoffset="420"><animate attributeName="stroke-dashoffset" from="420" to="0" dur="1.6s" fill="freeze"/></path>
+        <circle cx="30" cy="70" r="11" fill="#fff" stroke="#1E2F5E" stroke-width="5"/>
+        <circle cx="168" cy="46" r="15" fill="#fff" stroke="#16A34A" stroke-width="6"/>
+        <text x="168" y="51" text-anchor="middle" font-size="14" font-weight="900" fill="#16A34A">김</text>
+        <circle cx="330" cy="22" r="11" fill="#fff" stroke="#1E2F5E" stroke-width="5"/>
+        <text x="30" y="104" text-anchor="middle" font-size="13" fill="#5d6582" font-weight="700">회사</text>
+        <text x="168" y="84" text-anchor="middle" font-size="13" fill="#127a38" font-weight="800">경유: 내 부탁</text>
+        <text x="330" y="56" text-anchor="middle" font-size="13" fill="#5d6582" font-weight="700">집</text>
+      </svg>
+    </div>
+  </div>
+  <div class="pad">
+    <button class="cta" data-go="req">심부름 부탁하기</button>
+    <div class="modes" id="homeModes"></div>
+    <div class="card season"><div class="row"><div class="grow"><div class="t">시즌 한정 · 김장 담그는 김에</div><div class="s">배추·양념 공동구매에 김장 일손까지 한 번에 구해요.</div></div><button class="chip" id="kimjang" style="background:#fff;color:#c92a2a;border:0">알림 받기</button></div></div>
+    <h3>사는 김에 공동구매 <span class="pill">천 원부터</span></h3>
+    <div id="group"></div>
+    <h3>지금 내 동선 위 부탁 <span class="pill">3건</span></h3>
+    <div id="nearby"></div>
+    <div class="eco"><div style="width:52px;height:52px;flex:none"><svg class="dl"><use href="#dlm"/></svg></div><div class="grow"><div class="s">우리 동네가 따로 차를 띄우지 않아서 이번 달에 줄인 탄소</div><b>38.6kg CO₂</b></div></div>
+    <p class="sample">화면 속 사람, 장소, 금액은 모두 예시예요.</p>
+  </div>
+</section>
+
+<!-- 2. 요청 올리기 -->
+<section class="scr" id="s-req">
+  <div class="pad">
+    <label class="f">어떤 부탁인가요?</label>
+    <div class="chips" id="reqMode"></div>
+    <label class="f" for="what">무엇을 해주면 될까요?</label>
+    <textarea class="in" id="what" placeholder="예: 시장 입구 과일가게에서 사과 1봉지(5천 원) 사다 주세요"></textarea>
+    <label class="f">어디서 어디로?</label>
+    <div class="ab">
+      <span class="dot"></span><input class="in" id="from" value="망원시장 입구" aria-label="받는 곳">
+      <span></span><span class="s" style="padding-left:4px">↓</span>
+      <span class="dot o"></span><input class="in" id="to" value="성산동 우리집 (○○빌라)" aria-label="전달할 곳">
+    </div>
+    <label class="f">언제까지?</label>
+    <div class="chips" id="when"></div>
+    <label class="f" for="fee">수고비</label>
+    <div class="card" style="margin:0">
+      <div class="fee"><span class="s">추천 3,000원 (거리 1.2km)</span><b id="feeV">3,000원</b></div>
+      <input type="range" id="fee" min="1000" max="10000" step="500" value="3000" aria-label="수고비">
+      <div class="s">수고비가 높을수록 더 빨리 연결돼요.</div>
+    </div>
+    <div style="height:18px"></div>
+    <button class="cta" id="reqGo">같은 길 가는 사람 찾기</button>
+  </div>
+</section>
+
+<!-- 3. 수행자 찾기 -->
+<section class="scr" id="s-match">
+  <div class="pad">
+    <div class="card" style="background:var(--navy);color:#fff;border:0">
+      <div class="s" style="color:#c9d1ec">내 부탁</div>
+      <div class="t" id="mSum"></div>
+      <div class="mini" style="color:#c9d1ec"><span id="mRoute"></span></div>
+    </div>
+    <h3>이 길을 지나는 이웃 <span class="pill n">3명</span></h3>
+    <div id="perfs"></div>
+    <button class="cta" id="pick" disabled>이 분께 부탁하기</button>
+  </div>
+</section>
+
+<!-- 4. 결제 확인 -->
+<section class="scr" id="s-pay">
+  <div class="pad">
+    <div class="card"><div class="row" id="payWho"></div></div>
+    <h3>어떻게 받을까요?</h3>
+    <div id="recv"></div>
+    <h3>결제 금액</h3>
+    <div class="card bill" id="bill"></div>
+    <div class="safe"><b>안심</b><span>돈은 한김에가 보관하고 있다가, 물건을 받았다고 확인하면 그때 수행자에게 전달돼요.</span></div>
+    <button class="cta" id="payGo">결제하기 (연습용이라 실제 결제 없음)</button>
+    <p class="note">아직 연습용이라 카드 정보는 받지 않아요.</p>
+  </div>
+</section>
+
+<!-- 5. 진행 상황 -->
+<section class="scr" id="s-track">
+  <div class="pad">
+    <div class="card"><div class="row" id="trWho"></div></div>
+    <h3>진행 상황</h3>
+    <div class="card"><ol class="steps" id="steps"></ol></div>
+    <button class="cta" id="next">다음 단계 보기</button>
+  </div>
+</section>
+
+<!-- 6. 후기 -->
+<section class="scr" id="s-review">
+  <div class="pad" style="text-align:center">
+    <div class="av" id="rvAv" style="width:72px;height:72px;margin:10px auto;font-size:26px"></div>
+    <div class="t" style="font-size:20px" id="rvName"></div>
+    <div class="s">심부름이 끝났어요. 어떠셨나요?</div>
+    <div class="stars" id="stars"></div>
+    <div class="chips" id="tags" style="justify-content:center"></div>
+    <textarea class="in" id="rvText" style="margin-top:14px;text-align:left" placeholder="고마운 마음을 남겨 주세요 (선택)"></textarea>
+    <div style="height:14px"></div>
+    <button class="cta" id="rvGo">후기 남기기</button>
+    <button class="ghost" data-go="home">처음 화면으로</button>
+  </div>
+</section>
+
+<!-- 내역 -->
+<section class="scr" id="s-list">
+  <div class="pad"><h3>내 부탁 내역</h3><div id="hist"></div></div>
+</section>
+
+<!-- 미래 -->
+<section class="scr" id="s-future">
+  <div class="vision">
+    <h2>가는 길이 <b>일자리</b>가 되는 동네</h2>
+    <p>부담 없는 호의를 사고파는 앱, 한김에가 이렇게 커 가요. 역을 눌러 자세히 보세요.</p>
+    <div class="kpis"><div><b>4+6가지</b>지금의 김에 + 새 김에</div><div><b>+3분</b>내 길에서 조금만 돌아가기</div><div><b>0대</b>따로 띄우는 배달 차</div></div>
+  </div>
+  <div class="pad">
+    <ol class="metro" id="metro"></ol>
+    <h3>앞으로 붙일 새 김에들</h3>
+    <p class="s" style="margin:-4px 0 12px">처음엔 사는 김에 하나로 작게 시작하고, 자리 잡으면 하나씩 붙여요. 눌러서 자세히 보세요.</p>
+    <div class="ideas" id="ideas"></div>
+    <div class="card" id="ideaMore" style="margin-top:10px" hidden></div>
+    <p class="sample">일정은 출시 계획 문서 기준이고, '그다음' 이후는 함께 정해 갈 방향이에요.</p>
+  </div>
+</section>
+
+<!-- 내 정보 -->
+<section class="scr" id="s-me">
+  <div class="pad">
+    <div class="card"><div class="row"><div class="av" style="background:var(--navy)">나</div><div class="grow"><div class="t">멋진 이웃님</div><div class="s">성산동 · 부탁 3회 · 수행 0회</div></div></div></div>
+    <div class="card" style="background:var(--or-soft);border-color:var(--or)">
+      <div class="row"><div style="width:64px;height:64px;flex:none"><svg class="dl"><use href="#dlm"/></svg></div><div class="grow"><div class="t">들르미와 함께, 가는 김에 돈 벌기</div>
+      <div class="s">출퇴근길을 등록하면 길 위의 부탁을 알려 드려요.</div></div></div>
+      <button class="ghost" id="beP">수행자로 시작하기</button>
+    </div>
+    <h3>한김에 포인트</h3>
+    <div class="pt"><div class="grow"><div class="s" style="color:#c9d1ec">이번 달 번 수고비</div><b>12,500 P</b></div><button class="chip" id="usePt" style="background:var(--lime);color:#1E2F5E;border:0">동네 가게에서 쓰기</button></div>
+    <h3>들르미 등급</h3>
+    <div class="card"><div class="row"><span class="lv">새싹 들르미</span><div class="grow s">후기 3개만 더 받으면 믿음 들르미</div></div><div class="gb"><i style="width:40%"></i></div><div class="s">새싹 → 믿음 → 단골 들르미. 등급이 오를수록 큰 부탁과 정기 부탁을 맡을 수 있어요.</div></div>
+    <h3>내 단골 길</h3>
+    <div class="card"><div class="t">출근길 · 성산동 → 합정역</div><div class="s">평일 8시 · 이 길 위 부탁이 생기면 알려 드려요</div></div>
+    <button class="ghost" data-go="future">한김에가 앞으로 커 갈 모습 보기</button>
+  </div>
+</section>
+</main>
+
+<nav class="tabs" id="tabs"></nav>
+<div class="toast" id="toast" role="status"></div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

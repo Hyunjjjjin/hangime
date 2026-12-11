@@ -1,0 +1,137 @@
+// 한김에 화면 움직임(동작) 파일
+// 버튼을 누르면 화면이 바뀌고, 고른 내용이 다음 화면에 이어지게 해요.
+// 아직 서버가 없어서 사람·가게·금액은 모두 예시 데이터예요.
+{
+const $=s=>document.querySelector(s);
+const won=n=>n.toLocaleString('ko-KR')+'원';
+
+// ── 예시 데이터 ──────────────────────────────
+const MODES=[['사는 김에','장보기·공동구매','사'],['가는 김에','택배·물건 전달','가'],['오는 김에','픽업·찾아오기','오'],['시간 난 김에','짐 옮기기·분리수거','시']];
+const NEAR=[
+ {n:'○○약국 소화제 사다 주기',r:'합정역 → 망원동',f:3000,d:'+4분'},
+ {n:'세탁소 정장 찾아오기',r:'망원시장 → 성산동',f:2500,d:'+2분'},
+ {n:'천 원 공동구매 귤 1봉 받아오기',r:'마포구청 → 성산동',f:1500,d:'+1분'}];
+const PERF=[
+ {n:'김민수',c:'#3b5bdb',r:'퇴근길 · 망원역 → 성산동',det:'+3분',eta:'18분 뒤 도착',star:4.9,cnt:132,lv:'단골 들르미'},
+ {n:'박지영',c:'#2f9e5b',r:'장보러 가는 길 · 망원시장 경유',det:'+1분',eta:'25분 뒤 도착',star:4.8,cnt:57,lv:'믿음 들르미'},
+ {n:'이도윤',c:'#c2255c',r:'자전거 산책 · 한강공원 → 성산동',det:'+6분',eta:'32분 뒤 도착',star:5.0,cnt:21,lv:'새싹 들르미'}];
+const RECV=[['문 앞으로 받기','수행자가 문 앞에 두고 사진을 보내 드려요.'],['냉장고 픽업 거점에서 찾기','동네 무인점포 냉장고에 넣어 두면 QR로 열고 아무 때나 찾아가요.']];
+const GROUP=[{n:'대파 한 단 소분',p:1000,j:7,g:10,at:'토요일 오전, 망원시장'},{n:'제철 귤 1kg',p:3000,j:4,g:8,at:'일요일 오후, 성산동 거점'}];
+const FUT=[
+ ['done','2027년 1~3월','오픈채팅으로 먼저 해보기','앱 없이 오픈채팅과 신청서로 사는 김에 공동구매를 돌려 보며 정말 필요한지 확인해요.'],
+ ['now','2027년 3~6월','첫 앱 출시, 한 동네 시범','지금 보시는 화면이 바로 이 단계예요. 한 동네에서 부탁, 매칭, 결제, 후기를 실제로 돌려요.'],
+ ['','그다음','들르미 신뢰 등급','새싹, 믿음, 단골 들르미처럼 후기와 횟수로 등급이 올라가요. 신원 확인과 보험을 붙여 처음 만나는 이웃도 믿고 맡길 수 있게 해요.'],
+ ['','그다음','출퇴근길 자동 연결','출퇴근길을 한 번 등록해 두면 그 길 위에 생긴 부탁만 골라 알려 줘요. 돌아가는 시간이 몇 분인지도 함께 보여 줘요.'],
+ ['','그다음','정기 부탁 구독','매주 화요일 우유, 한 달에 한 번 약 받아 오기처럼 반복되는 부탁을 한 번에 맡겨요.'],
+ ['','그다음','동네 가게 제휴와 픽업 거점','무인점포 냉장고, 동네 마트, 세탁소와 손잡고 물건을 맡기고 찾는 거점을 늘려요.'],
+ ['','그다음','작은 가게 배송 대행','동네 반찬가게, 꽃집, 빵집의 근거리 배달을 지나가는 들르미가 맡아요. 가게는 배달비를 아끼고 들르미는 일감이 늘어요.'],
+ ['','그다음','탄소를 줄이는 동네','따로 차를 띄우지 않아 줄어든 탄소를 기록해서, 동네별 순위와 지자체 협력으로 넓혀요.'],
+ ['','그다음','한김에 포인트와 지역화폐','부탁을 들어주고 번 돈을 포인트로 받아 동네 가게에서 쓰면 5% 더 얹어 줘요. 지역화폐와 연결해 돈이 동네 안에서 돌게 해요.'],
+ ['','그다음','동선 데이터로 동네 돕기','언제 어디로 사람이 많이 오가는지 이름 없이 모은 통계로, 가게 자리 고르기와 배송 길 짜기를 도와요. 개인정보는 절대 그대로 쓰지 않아요.'],
+ ['','멀리','다른 동네, 다른 도시로','한 동네에서 검증한 방식을 그대로 옆 동네와 다른 도시로 옮겨요. 시즌마다 김장 담그는 김에 같은 특별 기획도 열어요.']];
+const IDEAS=[
+ ['돌','돌봄 김에','장 보는 김에 어르신 안부까지','혼자 사시는 어르신이나 1인가구 댁에 장본 물건을 전해 드리면서 안부를 확인하고, 가족에게 사진과 메모를 보내요. 지자체 돌봄 사업과 손잡을 수 있어요.'],
+ ['멍','반려동물 김에','산책 가는 김에 옆집 강아지도','내 강아지 산책 길에 바쁜 이웃의 강아지도 함께 걸어 주고 산책비를 받아요. 등급 높은 들르미만 맡을 수 있게 해요.'],
+ ['학','학원 가는 김에','같은 학원 등하원 같이 맡기','같은 학원에 아이를 보내는 부모끼리 요일을 나눠 데려다주고, 맡은 만큼 수고비를 주고받아요. 신원 확인한 부모만 참여해요.'],
+ ['여','여행·출장 가는 김에','가는 지역 특산품 대신 사 오기','지방이나 해외에 가는 사람이 그 지역 특산품을 대신 사다 줘요. 먼 길이라 건당 수고비가 커요.'],
+ ['포','한김에 포인트','번 돈을 동네 가게에서','수고비를 포인트로 받으면 동네 제휴 가게에서 더 많이 쓸 수 있어요. 지역화폐와 연결할 수도 있어요.'],
+ ['길','동선 데이터','이름 없는 통계로 동네 돕기','사람들이 오가는 시간과 길을 익명 통계로 모아 가게 자리, 배송 경로 짜기에 써요.']];
+const WHEN=['1시간 안에','오늘 저녁까지','내일까지'];
+const STEPS=[['요청 접수','수행자가 부탁을 확인했어요'],['물건 사는 중','망원시장 입구에 도착했어요'],['전달하러 가는 중','가는 길에 들르는 중이에요'],['전달 완료','문 앞에 두고 사진을 보냈어요']];
+const TAGS=['친절해요','빨라요','꼼꼼해요','또 부탁할래요'];
+const TITLES={future:'한김에의 내일',req:'심부름 부탁하기',match:'같은 길 가는 이웃',pay:'결제 확인',track:'진행 상황',review:'후기 남기기',list:'내역',me:'내 정보'};
+
+// ── 지금 고른 것들을 기억하는 곳 ──────────────
+const st={recv:0,joined:new Set(),mode:0,when:0,fee:3000,pick:-1,step:0,stars:0,tags:new Set(),hist:[]};
+const hist=[];
+const esc=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+// ── 화면 바꾸기 ──────────────────────────────
+function go(id){
+  document.querySelectorAll('.scr').forEach(s=>s.classList.toggle('on',s.id==='s-'+id));
+  const root=['home','list','me','future'].includes(id);
+  $('#logo').hidden=id!=='home';$('#ttl').hidden=id==='home';$('#ttl').textContent=TITLES[id]||'';
+  $('#back').hidden=root;
+  hist.push(id);
+  document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t.dataset.go===id||(t.dataset.go==='home'&&!root&&id!=='req')));
+  window.scrollTo(0,0);
+  if(id==='match')drawMatch();if(id==='pay')drawPay();if(id==='track')drawTrack();if(id==='review')drawReview();if(id==='list')drawHist();
+}
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('on'),1800)}
+
+// ── 처음 열 때 그리기 ─────────────────────────
+$('#homeModes').innerHTML=MODES.map((m,i)=>`<button class="mode" data-m="${i}"><i>${m[2]}</i>${m[0]}<small>${m[1]}</small></button>`).join('');
+$('#nearby').innerHTML=NEAR.map(x=>`<div class="card"><div class="row"><div class="grow"><div class="t">${x.n}</div><div class="s">${x.r} · 내 길에서 ${x.d}</div></div><span class="money" style="color:var(--or)">${won(x.f)}</span></div></div>`).join('');
+const drawModeChips=()=>$('#reqMode').innerHTML=MODES.map((m,i)=>`<button class="chip${i===st.mode?' sel':''}" data-rm="${i}">${m[0]}</button>`).join('');
+const drawWhen=()=>$('#when').innerHTML=WHEN.map((w,i)=>`<button class="chip${i===st.when?' sel':''}" data-w="${i}">${w}</button>`).join('');
+drawModeChips();drawWhen();
+
+const TABS=[['home','홈','M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z'],['req','부탁하기','M12 5v14M5 12h14'],['list','내역','M5 6h14M5 12h14M5 18h9'],['future','미래','M4 20l5-14 4 8 3-5 4 11'],['me','내 정보','M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm-8 9a8 8 0 0 1 16 0']];
+$('#tabs').innerHTML=TABS.map(t=>`<button class="tab${t[0]==='home'?' on':''}" data-go="${t[0]}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${t[2]}"/></svg>${t[1]}</button>`).join('');
+
+// ── 화면별로 그리기 ───────────────────────────
+function drawMatch(){
+  const what=$('#what').value.trim()||'사과 1봉지 사다 주기';
+  $('#mSum').textContent=`[${MODES[st.mode][0]}] ${what}`;
+  $('#mRoute').textContent=`${$('#from').value} → ${$('#to').value} · ${WHEN[st.when]} · 수고비 ${won(st.fee)}`;
+  $('#perfs').innerHTML=PERF.map((p,i)=>`<button class="card perf${i===st.pick?' sel':''}" data-p="${i}" style="display:block;width:100%;text-align:left">
+    <div class="row"><div class="av" style="background:${p.c}">${p.n[0]}</div><div class="grow"><div class="t">${p.n} <span class="lv">${p.lv}</span> <span class="s">★ ${p.star} · ${p.cnt}회</span></div><div class="s">${p.r}</div></div><span class="pill">${p.eta.split(' ')[0]}</span></div>
+    <div class="mini"><span>출발</span><span>──</span><em>● 내 부탁 (${p.det})</em><span>──</span><span>도착</span><span style="margin-left:auto">${p.eta}</span></div></button>`).join('');
+  $('#pick').disabled=st.pick<0;
+}
+function cost(){const item=5000,fee=st.fee,svc=Math.round(fee*0.1/10)*10;return{item,fee,svc,tot:item+fee+svc}}
+function who(sel,extra){const p=PERF[st.pick]||PERF[0];$(sel).innerHTML=`<div class="av" style="background:${p.c}">${p.n[0]}</div><div class="grow"><div class="t">${p.n} 님</div><div class="s">${p.r}</div></div>${extra||''}`}
+function drawPay(){
+  $('#recv').innerHTML=RECV.map((r,i)=>`<button class="card opt${i===st.recv?' sel':''}" data-rc="${i}"><div class="t">${r[0]}</div><div class="s">${r[1]}</div></button>`).join('');
+  who('#payWho','<span class="pill n">'+(PERF[st.pick]||PERF[0]).eta+'</span>');
+  const c=cost();
+  $('#bill').innerHTML=`<div><span>물건값 (예상)</span><span class="money">${won(c.item)}</span></div><div><span>수고비</span><span class="money">${won(c.fee)}</span></div><div><span class="s">서비스 이용료 (10%)</span><span class="money s">${won(c.svc)}</span></div><div class="tot"><span>합계</span><span class="money">${won(c.tot)}</span></div><div class="s" style="display:block">물건값이 다르면 영수증 사진대로 정산돼요.</div>`;
+}
+function drawTrack(){
+  who('#trWho','<span class="pill">진행 중</span>');
+  $('#steps').innerHTML=STEPS.map((s,i)=>`<li class="${i<st.step?'done':i===st.step?'now':''}"><span class="k">${i<st.step?'✓':''}</span><div><div class="t">${s[0]}</div><div class="s">${i<=st.step?s[1]:'대기 중'}</div></div></li>`).join('');
+  $('#next').textContent=st.step>=STEPS.length-1?'받았어요! 후기 남기기':'다음 단계 보기';
+}
+function drawReview(){
+  const p=PERF[st.pick]||PERF[0];$('#rvAv').textContent=p.n[0];$('#rvAv').style.background=p.c;$('#rvName').textContent=p.n+' 님';
+  $('#stars').innerHTML=[1,2,3,4,5].map(n=>`<button class="star${n<=st.stars?' on':''}" data-s="${n}" aria-label="별 ${n}개">★</button>`).join('');
+  $('#tags').innerHTML=TAGS.map(t=>`<button class="chip${st.tags.has(t)?' sel':''}" data-t="${t}">${t}</button>`).join('');
+}
+function drawGroup(){$('#group').innerHTML=GROUP.map((g,i)=>{const j=g.j+(st.joined.has(i)?1:0);return `<div class="card"><div class="row"><div class="grow"><div class="t">${g.n}</div><div class="s">${g.at} · 냉장고 거점 픽업</div></div><span class="money" style="color:var(--or)">${won(g.p)}</span></div><div class="gb"><i style="width:${Math.min(100,j/g.g*100)}%"></i></div><div class="row"><div class="grow s">${j}/${g.g}명 모였어요</div><button class="chip${st.joined.has(i)?' sel':''}" data-gj="${i}">${st.joined.has(i)?'참여 중':'나도 참여'}</button></div></div>`}).join('')}
+drawGroup();
+$('#metro').innerHTML=FUT.map((f,i)=>`<li class="${f[0]}"><span class="st">${f[0]==='done'?'✓':i+1}</span><button data-fx="${i}"><div class="when">${f[1]}${f[0]==='now'?' · 지금 여기':''}</div><div class="t">${f[2]}</div><div class="more">${f[3]}</div></button></li>`).join('');
+$('#ideas').innerHTML=IDEAS.map((x,i)=>`<button class="idea" data-id="${i}"><i>${x[0]}</i><div class="t">${x[1]}</div><div class="s">${x[2]}</div></button>`).join('');
+function drawHist(){
+  $('#hist').innerHTML=st.hist.length?st.hist.map(h=>`<div class="card"><div class="row"><div class="grow"><div class="t">${h.w}</div><div class="s">${h.p} 님 · ${'★'.repeat(h.s)}</div></div><span class="money">${won(h.t)}</span></div></div>`).join(''):'<div class="card s" style="text-align:center"><div style="width:96px;height:96px;margin:6px auto"><svg class="dl"><use href="#dlm"/></svg></div>들르미가 기다리고 있어요.<br>첫 부탁을 올려 보세요!</div>';
+}
+
+// ── 버튼 눌렀을 때 ────────────────────────────
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.go){if(d.go==='req'){st.pick=-1;st.step=0;st.stars=0;st.tags.clear()}go(d.go);return}
+  if(d.m){st.mode=+d.m;drawModeChips();go('req');return}
+  if(d.rm){st.mode=+d.rm;drawModeChips();return}
+  if(d.w){st.when=+d.w;drawWhen();return}
+  if(d.p){st.pick=+d.p;drawMatch();return}
+  if(d.rc){st.recv=+d.rc;drawPay();return}
+  if(d.gj){const k=+d.gj;st.joined.has(k)?st.joined.delete(k):st.joined.add(k);drawGroup();toast(st.joined.has(k)?'공동구매에 참여했어요':'참여를 취소했어요');return}
+  if(d.id){const i=+d.id,m=$('#ideaMore');const same=!m.hidden&&m.dataset.i===d.id;document.querySelectorAll('.idea').forEach(x=>x.classList.toggle('sel',!same&&x===b));m.hidden=same;m.dataset.i=d.id;m.innerHTML=`<div class="t">${IDEAS[i][1]}</div><div class="s">${IDEAS[i][3]}</div>`;return}
+  if(d.fx){b.closest('li').classList.toggle('open');return}
+  if(d.s){st.stars=+d.s;drawReview();return}
+  if(d.t){st.tags.has(d.t)?st.tags.delete(d.t):st.tags.add(d.t);drawReview();return}
+});
+$('#back').onclick=()=>{hist.pop();const p=hist.pop()||'home';go(p)};
+$('#bell').onclick=()=>toast('새 알림: 퇴근길에 부탁 1건이 있어요');
+$('#fee').oninput=e=>{st.fee=+e.target.value;$('#feeV').textContent=won(st.fee)};
+$('#reqGo').onclick=()=>{if(!$('#from').value.trim()||!$('#to').value.trim()){toast('어디서 어디로 갈지 적어 주세요');return}toast('들르미가 같은 길 가는 이웃 3명을 찾았어요');go('match')};
+$('#pick').onclick=()=>go('pay');
+$('#payGo').onclick=()=>{STEPS[3][1]=st.recv?'냉장고 거점에 넣었어요. QR로 열어 찾아가세요':'문 앞에 두고 사진을 보냈어요';toast('결제 완료 (연습용)');st.step=0;go('track')};
+$('#next').onclick=()=>{if(st.step>=STEPS.length-1){go('review');return}st.step++;drawTrack()};
+$('#rvGo').onclick=()=>{if(!st.stars){toast('별점을 눌러 주세요');return}
+  st.hist.unshift({w:esc($('#what').value.trim()||'사과 1봉지 사다 주기'),p:(PERF[st.pick]||PERF[0]).n,s:st.stars,t:cost().tot});
+  $('#rvText').value='';toast('고마운 마음이 전달됐어요');go('list')};
+$('#usePt').onclick=()=>toast('제휴 가게에서 쓰면 5% 더 얹어 드려요 (예시)');
+$('#kimjang').onclick=()=>toast('김장철이 오면 들르미가 알려 드릴게요');
+$('#beP').onclick=()=>toast('수행자 등록 화면은 다음 단계에서 만들어요');
+hist.push('home');
+}
