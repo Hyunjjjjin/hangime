@@ -43,6 +43,11 @@
 | `config.js` | 저장 공간 주소와 공개 키 | 우편함 주소 |
 | `supabase/setup.sql` | 저장 공간의 표와 보안 규칙 | 서류함과 자물쇠 |
 | `supabase/02_accept.sql` | 부탁 맡기 기능과 규칙 | 서류에 담당자 도장 찍기 |
+| `supabase/03_chat.sql` | 채팅 표와 규칙 (두 사람만 보기) | 둘만 쓰는 쪽지함 |
+| `supabase/04_notify.sql` | 새 부탁·맡음 알림용 실시간 켜기 | 초인종 |
+| `supabase/05_map_photo.sql` | 전달할 곳 좌표·사진 칸, 사진 보관함 | 사진첩 |
+| `supabase/06_reviews.sql` | 후기 표, 규칙, 평균 별점 | 방명록 |
+| `sw.js` | 폰 알림창에 알림 띄우기 | 초인종 스피커 |
 
 ## 내 컴퓨터에서 열어 보기
 

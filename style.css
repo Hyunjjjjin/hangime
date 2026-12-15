@@ -19,7 +19,7 @@ button{cursor:pointer}
 .back{background:none;border:0;color:var(--ink);width:44px;height:44px;margin:-10px 0 -10px -12px;font-size:22px}
 .logo{display:flex;align-items:baseline;gap:8px;flex:1;font-weight:900;font-size:24px;color:var(--or);letter-spacing:-.5px}
 .logo small{font-size:11px;font-weight:800;color:var(--sub);letter-spacing:.5px}
-.bell{background:var(--or-soft);border:0;border-radius:12px;color:var(--or);font-weight:700;width:40px;height:40px;font-size:14px}
+.bell{position:relative;background:var(--or-soft);border:0;border-radius:12px;color:var(--or);font-weight:700;width:40px;height:40px;font-size:14px}
 main{flex:1;padding:0 0 96px}
 .scr{display:none;animation:in .25s ease}.scr.on{display:block}
 @keyframes in{from{opacity:0;transform:translateY(8px)}}
@@ -135,3 +135,27 @@ input[type=range]{width:100%;accent-color:var(--or);height:44px}
 .seg button.sel{background:var(--card);color:var(--or);box-shadow:0 1px 4px #0001}
 .new{display:inline-block;font-size:11px;font-weight:800;padding:1px 6px;border-radius:6px;background:var(--or);color:#fff;margin-right:4px;vertical-align:1px}
 .small-btn{min-height:36px;padding:4px 12px;font-size:13px}
+/* 채팅 */
+.chat{display:flex;flex-direction:column;gap:8px;padding:14px 0 90px}
+.msg{max-width:78%;padding:9px 13px;border-radius:16px;background:var(--card);border:1px solid var(--line);white-space:pre-wrap;overflow-wrap:anywhere}
+.msg.me{align-self:flex-end;background:var(--or);color:#fff;border-color:var(--or)}
+.msg small{display:block;font-size:11px;opacity:.7;margin-top:2px}
+.chatbar{position:fixed;bottom:64px;left:50%;transform:translateX(-50%);width:100%;max-width:430px;display:flex;gap:8px;padding:8px 12px;background:var(--bg);border-top:1px solid var(--line);z-index:5}
+.chatbar .cta{width:auto;min-height:48px;padding:0 16px;font-size:16px;flex:none}
+#s-chat:not(.on)~.chatbar{display:none}
+@media(min-width:520px){.chatbar{position:sticky;bottom:64px;transform:none;left:0}}
+/* 알림 */
+.badge{position:absolute;top:-6px;right:-6px;min-width:20px;height:20px;padding:0 5px;border-radius:99px;background:#e03131;color:#fff;font-size:12px;font-weight:800;line-height:20px;text-align:center}
+.noti{display:block;width:100%;text-align:left}
+.noti.unread{border-color:var(--or);background:var(--or-soft)}
+/* 사진 */
+.photo-in{display:block;border:1.5px dashed var(--line);border-radius:14px;padding:14px;text-align:center;cursor:pointer;background:var(--card);font-weight:700;color:var(--sub)}
+.photo-in input{position:absolute;opacity:0;width:1px;height:1px}
+.photo-in img,.ph{display:block;width:100%;max-height:220px;object-fit:cover;border-radius:12px}
+.ph{margin-top:10px;max-height:180px}
+/* 카카오·구글 로그인 버튼 */
+.or{display:flex;align-items:center;gap:10px;margin:16px 0 10px;color:var(--sub);font-size:13px}
+.or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
+.sns{display:block;width:100%;border-radius:14px;min-height:50px;font-weight:800;font-size:16px;margin-top:8px;border:1px solid var(--line)}
+.sns.kakao{background:#FEE500;color:#191919;border-color:#FEE500}
+.sns.google{background:#fff;color:#1f1f1f}
