@@ -178,3 +178,21 @@ input[type=range]{width:100%;accent-color:var(--or);height:44px}
 .sp-off{opacity:.6}
 .ck{display:flex;align-items:center;gap:8px;margin-top:14px;font-weight:700}
 .ck input{width:22px;height:22px;accent-color:var(--or)}
+/* 안심 규칙·약관 화면 */
+.doc h3{font-size:17px;margin:20px 0 8px}
+.doc p,.doc li{font-size:15px;line-height:1.65}
+.doc ol,.doc ul{padding-left:20px;margin:0}
+.doc li{margin-bottom:6px}
+.safe-top{background:var(--or-soft);border-color:var(--or)}
+.ban{display:flex;flex-wrap:wrap;gap:8px}
+.ban span{background:light-dark(#fdecec,#3a1818);color:light-dark(#b42318,#ffb4ab);border-radius:99px;padding:6px 12px;font-size:14px;font-weight:700}
+.draft{background:light-dark(#fff6e0,#33290f);color:light-dark(#7a5300,#ffd98a);border-radius:12px;padding:10px 12px;font-size:14px}
+.txt-link{background:none;border:0;padding:0;color:var(--or);font-weight:700;text-decoration:underline;font-size:inherit}
+.agree{margin:14px 0 12px;line-height:1.6}
+.safe-link{display:block;width:100%;text-align:left;margin-top:16px;border:1.5px solid var(--or);background:var(--or-soft);border-radius:16px;padding:14px 16px;color:var(--ink)}
+.safe-link b{display:block;font-size:16px;margin-bottom:2px}
+.safe-link span{font-size:14px;color:var(--sub)}
+.foot{margin-top:22px;padding-top:14px;border-top:1px solid var(--line);font-size:12px;color:var(--sub);text-align:center}
+.foot .links{display:flex;justify-content:center;flex-wrap:wrap;gap:4px 14px}
+.foot .links button{background:none;border:0;color:var(--sub);font-size:13px;min-height:40px;padding:0 2px;text-decoration:underline}
+.foot p{margin:6px 0}
