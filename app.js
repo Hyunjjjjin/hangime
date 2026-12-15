@@ -45,7 +45,7 @@ const IDEAS=[
 const WHEN=['1시간 안에','오늘 저녁까지','내일까지'];
 const STEPS=[['요청 접수','수행자가 부탁을 확인했어요'],['물건 사는 중','양동시장 입구에 도착했어요'],['전달하러 가는 중','가는 길에 들르는 중이에요'],['전달 완료','문 앞에 두고 사진을 보냈어요']];
 const TAGS=['친절해요','빨라요','꼼꼼해요','또 부탁할래요'];
-const TITLES={future:'한김에의 내일',req:'심부름 부탁하기',match:'같은 길 가는 이웃',pay:'결제 확인',track:'진행 상황',review:'후기 남기기',list:'내역',me:'내 정보',find:'부탁 찾기',chat:'대화하기',noti:'알림'};
+const TITLES={future:'한김에의 내일',req:'심부름 부탁하기',match:'같은 길 가는 이웃',pay:'결제 확인',track:'진행 상황',review:'후기 남기기',list:'내역',me:'내 정보',find:'부탁 찾기',chat:'대화하기',noti:'알림',spadmin:'명물 관리'};
 
 // ── 지금 고른 것들을 기억하는 곳 ──────────────
 const st={reviewFor:null,reviewed:new Set(),ratings:{},pickFrom:null,pickTo:null,pickMode:'from',photo:null,me:{...HOME},located:false,user:null,remote:[],mine:[],helping:[],fMode:-1,fDist:0,authTab:'up',recv:0,joined:new Set(),mode:0,when:0,fee:3000,pick:-1,step:0,stars:0,tags:new Set(),hist:[]};
@@ -63,7 +63,7 @@ function go(id){
   document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t.dataset.go===id||(t.dataset.go==='home'&&!root&&id!=='req')));
   window.scrollTo(0,0);
   if(id==='home'&&map)setTimeout(()=>map.invalidateSize(),50);
-  if(id==='match')drawMatch();if(id==='pay')drawPay();if(id==='track')drawTrack();if(id==='review')drawReview();if(id==='list')drawHist();if(id==='req')setTimeout(initReqMap,60);if(id==='noti'&&typeof drawNoti==='function')drawNoti();if(id==='find'){drawFind();if(typeof sb!=='undefined'&&sb)loadErrands()}
+  if(id==='match')drawMatch();if(id==='pay')drawPay();if(id==='track')drawTrack();if(id==='review')drawReview();if(id==='list')drawHist();if(id==='req')setTimeout(initReqMap,60);if(id==='noti'&&typeof drawNoti==='function')drawNoti();if(id==='spadmin')loadSpAll();if(id==='find'){drawFind();if(typeof sb!=='undefined'&&sb)loadErrands()}
 }
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('on'),1800)}
 
@@ -212,6 +212,11 @@ function drawHist(){
 document.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if(d.oauth){sb.auth.signInWithOAuth({provider:d.oauth,options:{redirectTo:here()}}).then(({error})=>{if(error)toast(/not enabled|provider/i.test(error.message)?'관리자: Supabase에서 '+(d.oauth==='kakao'?'카카오':'구글')+' 로그인을 먼저 켜 주세요':error.message)});return}
+  if(d.spreq!==undefined){askSpecialty(d.spreq);return}
+  if(d.spclear!==undefined){st.spPick=null;drawSpBan();return}
+  if(d.spedit){editSp(+d.spedit);return}
+  if(d.sptoggle){toggleSp(+d.sptoggle);return}
+  if(d.spdel){delSp(+d.spdel);return}
   if(d.chat){openChat(+d.chat);return}
   if(d.rv){const e=[...st.mine,...st.helping].find(x=>x.id===+d.rv);if(e){st.reviewFor=e;st.stars=0;st.tags.clear();go('review')}return}
   if(d.pick){st.pickMode=d.pick;document.querySelectorAll('[data-pick]').forEach(x=>x.classList.toggle('sel',x===b));$('#pickNote').textContent=`지도를 누르면 ${d.pick==='from'?'받는 곳':'전달할 곳'}이 그 자리로 바뀌어요.`;return}
@@ -223,7 +228,7 @@ document.addEventListener('click',e=>{
   if(d.fm!==undefined){st.fMode=+d.fm;drawFind();return}
   if(d.fd!==undefined){st.fDist=+d.fd;drawFind();return}
   if(d.auth){st.authTab=d.auth;drawAcct();return}
-  if(d.go){if(d.go==='req'){st.pick=-1;st.step=0;st.stars=0;st.tags.clear()}go(d.go);return}
+  if(d.go){if(d.go==='req'){st.spPick=null;drawSpBan();st.pick=-1;st.step=0;st.stars=0;st.tags.clear()}go(d.go);return}
   if(d.m){st.mode=+d.m;drawModeChips();go('req');return}
   if(d.rm){st.mode=+d.rm;drawModeChips();return}
   if(d.w){st.when=+d.w;drawWhen();return}
@@ -247,10 +252,10 @@ $('#reqGo').onclick=async()=>{
       nickname:myNick().slice(0,20)||null,
       mode:MODES[st.mode][0],title:($('#what').value.trim()||'사과 1봉지 사다 주기').slice(0,200),
       from_place:$('#from').value.trim().slice(0,100),to_place:$('#to').value.trim().slice(0,100),
-      due:WHEN[st.when],fee:st.fee,...await pickedPlaces()});
+      due:WHEN[st.when],fee:st.fee,...(st.spPick?.real?{specialty_id:st.spPick.id}:{}),...await pickedPlaces()});
     btn.disabled=false;
     if(error){toast('저장하지 못했어요: '+error.message);return}
-    toast('부탁이 올라갔어요! 이웃에게 보여요');st.photo=null;$('#photo').value='';$('#photoPrev').textContent='📷 사진 추가하기';loadErrands();loadMine();
+    toast('부탁이 올라갔어요! 이웃에게 보여요');st.spPick=null;drawSpBan();st.photo=null;$('#photo').value='';$('#photoPrev').textContent='📷 사진 추가하기';loadErrands();loadMine();
   }else toast('들르미가 같은 길 가는 이웃 3명을 찾았어요');
   go('match')};
 $('#pick').onclick=()=>go('pay');
@@ -280,7 +285,7 @@ async function loadErrands(){
   if(!sb)return;
   const {data,error}=await sb.from('errands').select('*').eq('status','open').order('created_at',{ascending:false}).limit(50);
   if(error){console.warn('부탁 불러오기 실패',error.message);return}
-  st.remote=data||[];drawNearby();drawFind();
+  st.remote=data||[];drawNearby();drawFind();drawSp();
   loadRatings(st.remote.map(e=>e.user_id)).then(drawFind);
 }
 // 내가 올린 부탁 (내역 화면)
@@ -431,7 +436,7 @@ function authMsg(m){
 }
 function onUser(user){
   const changed=(st.user?.id||null)!==(user?.id||null);
-  st.user=user||null;drawAcct();loadMine();if(changed||!liveCh)startLive();
+  st.user=user||null;drawAcct();loadMine();checkAdmin();if(changed||!liveCh)startLive();
   $('#reqNote').textContent=!sb?'연습 모드예요. 부탁이 저장되지 않아요.':st.user?'올린 부탁은 저장되고, 이웃 모두에게 보여요.':'부탁을 올리려면 내 정보 탭에서 로그인해 주세요.';
 }
 // ── 알림 ──────────────────────────────────────
@@ -491,10 +496,113 @@ function startLive(){
   }
   liveCh.subscribe();
 }
+// ── 오늘의 명물 부탁 ───────────────────────────
+// 운영자(관리자)가 고른 다른 동네 명물을 첫 화면 맨 위에 보여 주고,
+// "나도 부탁하기"를 누르면 부탁 쓰기 화면에 가게·메뉴·가격을 미리 채워 줘요.
+// 저장 공간에 명물이 하나도 없으면 아래 예시를 보여 줘요 (가게·가격은 진짜가 아니에요).
+const SP_SAMPLE=[
+ {id:'s0',region:'장성',shop:'○○떡집',menu:'찹쌀떡 1상자',price:10000,note:'상온 보관 돼서 부탁하기 좋아요'},
+ {id:'s1',region:'광주 동구',shop:'○○제과',menu:'대표 빵 1봉지',price:8000,note:'아침에 나와서 오후면 떨어져요'},
+ {id:'s2',region:'담양',shop:'○○한과',menu:'약과 1팩',price:12000,note:'선물용으로 좋아요'}];
+st.sp=[];st.spAll=[];st.spPick=null;st.admin=false;st.spEdit=null;st.spPhoto=null;
+const spList=()=>st.sp.length?st.sp.map(x=>({...x,real:true})):SP_SAMPLE;
+const spCount=id=>st.remote.filter(e=>e.specialty_id===id).length;
+function drawSp(){
+  const d=new Date();$('#spDate').textContent=`${d.getMonth()+1}월 ${d.getDate()}일`;
+  $('#spRow').innerHTML=spList().map(x=>{const n=x.real?spCount(x.id):0;
+    return `<div class="card sp">${x.real&&photoOk(x.photo_url)?`<img class="sp-img" src="${esc(x.photo_url)}" alt="${esc(x.menu)} 사진" loading="lazy">`:`<div class="sp-img sp-noimg" aria-hidden="true">${esc(x.region.slice(0,2))}</div>`}
+    <div class="sp-body"><div><span class="pill">${esc(x.region)}</span>${x.real?'':' <span class="pill n">예시</span>'}</div>
+    <div class="s sp-shop">${esc(x.shop)}</div><div class="t">${esc(x.menu)}</div>
+    ${x.note?`<div class="s sp-note">${esc(x.note)}</div>`:''}
+    <div class="row sp-foot"><span class="money">${x.price!=null?'약 '+won(x.price):'가격 확인 필요'}</span>${n?`<span class="s">${n}명 부탁 중</span>`:''}</div>
+    <button class="cta sp-btn" data-spreq="${esc(String(x.id))}">나도 부탁하기</button></div></div>`}).join('');
+}
+function drawSpBan(){
+  const b=$('#spBan'),x=st.spPick;b.hidden=!x;if(!x)return;
+  b.innerHTML=`<div class="row"><div class="grow"><div class="s">🔥 오늘의 명물 부탁</div><div class="t">${esc(x.region)} ${esc(x.shop)} · ${esc(x.menu)}</div><div class="s">가격은 가게 사정에 따라 달라질 수 있어요. 받는 곳·전달할 곳만 확인해 주세요.</div></div><button class="chip small-btn" data-spclear="1" aria-label="명물 부탁 취소">✕</button></div>`;
+}
+function askSpecialty(id){
+  const x=spList().find(v=>String(v.id)===String(id));if(!x)return;
+  st.spPick=x;st.mode=0;drawModeChips();
+  st.pick=-1;st.step=0;st.stars=0;st.tags.clear();
+  $('#what').value=`${x.shop}에서 ${x.menu} 사다 주세요`+(x.price!=null?` (약 ${won(x.price)})`:'');
+  $('#from').value=`${x.region} ${x.shop}`.slice(0,100);
+  drawSpBan();go('req');toast('명물 내용을 채워 뒀어요');
+}
+async function loadSp(){
+  if(!sb){drawSp();return}
+  const {data,error}=await sb.from('specialties').select('*').eq('active',true).order('sort').order('id').limit(10);
+  if(error)console.warn('명물 불러오기 실패 (07_specialty.sql 실행 전이면 예시만 보여요)',error.message);
+  st.sp=error?[]:(data||[]);drawSp();
+}
+async function checkAdmin(){
+  st.admin=false;$('#spAdmBtn').hidden=true;
+  if(!sb||!st.user)return;
+  const {data,error}=await sb.rpc('is_admin');
+  st.admin=!error&&data===true;$('#spAdmBtn').hidden=!st.admin;
+}
+// 관리자 화면
+async function loadSpAll(){
+  if(!st.admin){$('#spAdmList').innerHTML='<div class="card s">관리자만 볼 수 있어요.</div>';return}
+  const {data,error}=await sb.from('specialties').select('*').order('sort').order('id').limit(100);
+  if(error){$('#spAdmList').innerHTML=`<div class="card s">불러오지 못했어요: ${esc(error.message)}</div>`;return}
+  st.spAll=data||[];drawSpAll();
+}
+function drawSpAll(){
+  $('#spAdmCnt').textContent=st.spAll.length+'개';
+  $('#spAdmList').innerHTML=st.spAll.length?st.spAll.map(x=>`<div class="card${x.active?'':' sp-off'}"><div class="row"><div class="grow"><div class="s">${esc(x.region)} · ${esc(x.shop)} · 순서 ${x.sort}</div><div class="t">${esc(x.menu)}</div><div class="s">${x.price!=null?'약 '+won(x.price):'가격 없음'}${x.active?'':' · 숨김'}</div></div></div>
+    <div class="row" style="margin-top:8px;gap:8px;flex-wrap:wrap"><button class="chip small-btn" data-spedit="${x.id}">✏️ 고치기</button><button class="chip small-btn" data-sptoggle="${x.id}">${x.active?'🙈 숨기기':'👀 보이기'}</button><button class="chip small-btn" data-spdel="${x.id}">🗑 지우기</button></div></div>`).join('')
+    :'<div class="card s" style="text-align:center">아직 올린 명물이 없어요. 위에서 첫 명물을 올려 보세요.</div>';
+}
+function resetSpForm(){
+  st.spEdit=null;st.spPhoto=null;$('#spForm').reset();$('#spSort').value=0;$('#spActive').checked=true;
+  $('#spPhotoPrev').textContent='📷 사진 추가하기';$('#spFormTtl').textContent='새 명물 올리기';$('#spReset').hidden=true;
+}
+function editSp(id){
+  const x=st.spAll.find(v=>v.id===id);if(!x)return;
+  st.spEdit=x;st.spPhoto=null;
+  $('#spRegion').value=x.region;$('#spShop').value=x.shop;$('#spMenu').value=x.menu;$('#spPrice').value=x.price??'';
+  $('#spNote').value=x.note||'';$('#spSort').value=x.sort;$('#spActive').checked=x.active;
+  $('#spPhotoPrev').innerHTML=photoOk(x.photo_url)?`<img src="${esc(x.photo_url)}" alt="지금 사진"><span class="s">사진을 바꾸려면 누르세요</span>`:'📷 사진 추가하기';
+  $('#spFormTtl').textContent='명물 고치기';$('#spReset').hidden=false;window.scrollTo(0,0);
+}
+async function toggleSp(id){
+  const x=st.spAll.find(v=>v.id===id);if(!x)return;
+  const {error}=await sb.from('specialties').update({active:!x.active}).eq('id',id);
+  if(error){toast('바꾸지 못했어요: '+error.message);return}
+  toast(x.active?'첫 화면에서 숨겼어요':'첫 화면에 보여요');loadSpAll();loadSp();
+}
+async function delSp(id){
+  if(!confirm('이 명물을 지울까요? 숨기기만 하려면 취소하고 "숨기기"를 누르세요'))return;
+  const {error}=await sb.from('specialties').delete().eq('id',id);
+  if(error){toast('지우지 못했어요: '+error.message);return}
+  if(st.spEdit?.id===id)resetSpForm();
+  toast('지웠어요');loadSpAll();loadSp();
+}
+$('#spPhoto').onchange=e=>{
+  const f=e.target.files[0];if(!f)return;
+  if(!/^image\//.test(f.type)){toast('사진 파일만 올릴 수 있어요');return}
+  st.spPhoto=f;$('#spPhotoPrev').innerHTML=`<img src="${URL.createObjectURL(f)}" alt="올릴 사진 미리보기"><span class="s">다른 사진으로 바꾸려면 다시 누르세요</span>`;
+};
+$('#spReset').onclick=resetSpForm;
+$('#spForm').onsubmit=async e=>{
+  e.preventDefault();if(!st.admin){toast('관리자만 올릴 수 있어요');return}
+  const btn=$('#spSave');btn.disabled=true;
+  const pr=$('#spPrice').value.trim();
+  const row={region:$('#spRegion').value.trim().slice(0,30),shop:$('#spShop').value.trim().slice(0,50),menu:$('#spMenu').value.trim().slice(0,80),
+    price:pr===''?null:Math.max(0,Math.round(+pr)),note:$('#spNote').value.trim().slice(0,120)||null,sort:Math.round(+$('#spSort').value||0),active:$('#spActive').checked};
+  if(st.spPhoto){const url=await uploadPhoto(st.spPhoto);if(url)row.photo_url=url}
+  const q=st.spEdit?sb.from('specialties').update(row).eq('id',st.spEdit.id):sb.from('specialties').insert(row);
+  const {error}=await q;btn.disabled=false;
+  if(error){toast('저장하지 못했어요: '+error.message);return}
+  toast(st.spEdit?'고쳤어요':'명물을 올렸어요!');resetSpForm();loadSpAll();loadSp();
+};
+drawSp();
+
 drawBadge();
 if('serviceWorker' in navigator&&'Notification' in window&&Notification.permission==='granted')navigator.serviceWorker.register('sw.js').catch(()=>{});
 if(sb){
   sb.auth.onAuthStateChange((_ev,session)=>setTimeout(()=>onUser(session?.user),0));
-  loadErrands();
+  loadErrands();loadSp();
 }else onUser(null);
 }
