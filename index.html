@@ -43,6 +43,11 @@
     </div>
   </div>
   <div class="pad">
+    <!-- 오늘의 명물 부탁: 운영자가 고른 다른 동네 명물을 바로 부탁해요 -->
+    <div class="sp-head"><h3>🔥 오늘의 명물 부탁 <span class="pill" id="spDate"></span></h3></div>
+    <p class="s" style="margin:-6px 0 10px">배달도 택배도 안 되는 그 동네 명물, 가는 이웃에게 한 번에 부탁해요.</p>
+    <div class="sp-row" id="spRow" aria-label="오늘의 명물 목록"></div>
+    <p class="s sp-warn">💡 가격은 가게 사정에 따라 달라질 수 있어요.</p>
     <button class="cta" data-go="req">심부름 부탁하기</button>
     <div class="modes" id="homeModes"></div>
     <div class="card season"><div class="row"><div class="grow"><div class="t">시즌 한정 · 김장 담그는 김에</div><div class="s">배추·양념 공동구매에 김장 일손까지 한 번에 구해요.</div></div><button class="chip" id="kimjang" style="background:#fff;color:#c92a2a;border:0">알림 받기</button></div></div>
@@ -62,6 +67,7 @@
 <!-- 2. 요청 올리기 -->
 <section class="scr" id="s-req">
   <div class="pad">
+    <div class="card sp-ban" id="spBan" hidden></div>
     <label class="f">어떤 부탁인가요?</label>
     <div class="chips" id="reqMode"></div>
     <label class="f" for="what">무엇을 해주면 될까요?</label>
@@ -182,6 +188,32 @@
   <div class="pad"><h3>내가 올린 부탁</h3><div id="myErr"></div><h3>내가 맡은 부탁</h3><div id="myHelp"></div><h3>후기 남긴 부탁</h3><div id="hist"></div></div>
 </section>
 
+<!-- 명물 관리 (관리자만) -->
+<section class="scr" id="s-spadmin">
+  <div class="pad">
+    <div class="card">
+      <div class="t" id="spFormTtl">새 명물 올리기</div>
+      <form id="spForm">
+        <label class="f" for="spRegion">지역</label><input class="in" id="spRegion" maxlength="30" placeholder="예: 장성" required>
+        <label class="f" for="spShop">가게 이름</label><input class="in" id="spShop" maxlength="50" placeholder="예: ○○떡집" required>
+        <label class="f" for="spMenu">메뉴 (정확하게)</label><input class="in" id="spMenu" maxlength="80" placeholder="예: 딸기모찌 6개입 1상자" required>
+        <label class="f" for="spPrice">대략 가격 (원, 모르면 비워 두기)</label><input class="in" id="spPrice" type="number" min="0" max="1000000" step="100" inputmode="numeric">
+        <label class="f" for="spNote">한 줄 소개 (선택)</label><input class="in" id="spNote" maxlength="120" placeholder="예: 상온 보관 가능, 하루 지나도 괜찮아요">
+        <label class="f">사진 (선택)</label>
+        <label class="photo-in"><input type="file" id="spPhoto" accept="image/*"><span id="spPhotoPrev">📷 사진 추가하기</span></label>
+        <label class="f" for="spSort">보이는 순서 (작은 숫자가 먼저)</label><input class="in" id="spSort" type="number" value="0" step="1" inputmode="numeric">
+        <label class="ck"><input type="checkbox" id="spActive" checked> 첫 화면에 보이기</label>
+        <div style="height:14px"></div>
+        <button class="cta" type="submit" id="spSave">저장하기</button>
+        <button class="ghost" type="button" id="spReset" hidden>새로 쓰기 (고치기 취소)</button>
+      </form>
+    </div>
+    <h3>올린 명물 <span class="pill" id="spAdmCnt">0개</span></h3>
+    <p class="s" style="margin:-4px 0 10px">3~5개만 보이게 두는 게 좋아요. 음식은 상온 보관 되는 것(빵, 떡, 과자)부터 시작하세요.</p>
+    <div id="spAdmList"></div>
+  </div>
+</section>
+
 <!-- 미래 -->
 <section class="scr" id="s-future">
   <div class="vision">
@@ -203,6 +235,7 @@
 <section class="scr" id="s-me">
   <div class="pad">
     <div class="card" id="acct"></div>
+    <button class="ghost" id="spAdmBtn" data-go="spadmin" hidden style="margin:0 0 10px">🔥 오늘의 명물 관리하기 (관리자)</button>
     <div class="card" style="background:var(--or-soft);border-color:var(--or)">
       <div class="row"><div style="width:64px;height:64px;flex:none"><svg class="dl"><use href="#dlm"/></svg></div><div class="grow"><div class="t">들르미와 함께, 가는 김에 돈 벌기</div>
       <div class="s">출퇴근길을 등록하면 길 위의 부탁을 알려 드려요.</div></div></div>
