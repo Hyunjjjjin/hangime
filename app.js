@@ -45,7 +45,7 @@ const IDEAS=[
 const WHEN=['1시간 안에','오늘 저녁까지','내일까지'];
 const STEPS=[['요청 접수','수행자가 부탁을 확인했어요'],['물건 사는 중','양동시장 입구에 도착했어요'],['전달하러 가는 중','가는 길에 들르는 중이에요'],['전달 완료','문 앞에 두고 사진을 보냈어요']];
 const TAGS=['친절해요','빨라요','꼼꼼해요','또 부탁할래요'];
-const TITLES={future:'한김에의 내일',req:'심부름 부탁하기',match:'같은 길 가는 이웃',pay:'결제 확인',track:'진행 상황',review:'후기 남기기',list:'내역',me:'내 정보',find:'부탁 찾기',chat:'대화하기',noti:'알림',spadmin:'명물 관리'};
+const TITLES={future:'한김에의 내일',req:'심부름 부탁하기',match:'같은 길 가는 이웃',pay:'결제 확인',track:'진행 상황',review:'후기 남기기',list:'내역',me:'내 정보',find:'부탁 찾기',chat:'대화하기',noti:'알림',spadmin:'명물 관리',safe:'안심 규칙',terms:'이용약관',privacy:'개인정보처리방침'};
 
 // ── 지금 고른 것들을 기억하는 곳 ──────────────
 const st={reviewFor:null,reviewed:new Set(),ratings:{},pickFrom:null,pickTo:null,pickMode:'from',photo:null,me:{...HOME},located:false,user:null,remote:[],mine:[],helping:[],fMode:-1,fDist:0,authTab:'up',recv:0,joined:new Set(),mode:0,when:0,fee:3000,pick:-1,step:0,stars:0,tags:new Set(),hist:[]};
@@ -406,7 +406,7 @@ function drawAcct(){
     ${up?'<label class="f" for="nick">닉네임</label><input class="in" id="nick" maxlength="20" placeholder="예: 상무동 들르미" required>':''}
     <label class="f" for="email">이메일</label><input class="in" id="email" type="email" autocomplete="email" required>
     <label class="f" for="pw">비밀번호 (6자 이상)</label><input class="in" id="pw" type="password" minlength="6" autocomplete="${up?'new-password':'current-password'}" required>
-    <div style="height:14px"></div><button class="cta" type="submit">${up?'가입하기':'로그인'}</button>
+    ${up?'<p class="s agree">가입하면 <button type="button" class="txt-link" data-go="terms">이용약관</button>과 <button type="button" class="txt-link" data-go="privacy">개인정보처리방침</button>, <button type="button" class="txt-link" data-go="safe">안심 규칙</button>에 동의하는 것으로 봐요. 만 14세 이상만 가입할 수 있어요.</p>':'<div style="height:14px"></div>'}<button class="cta" type="submit">${up?'가입하기':'로그인'}</button>
   </form>
   <div class="or"><span>또는</span></div>
   <button class="sns kakao" type="button" data-oauth="kakao">카카오로 시작하기</button>
